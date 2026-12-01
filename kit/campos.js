@@ -281,7 +281,8 @@
       malTope = false;
       if (v && c.valorInicial) {
         malTope = (v + otra) * 2 > c.valorInicial;
-        tope.textContent = malTope ? 'Se pasa del 50 % del valor inicial: el tope es ' + K.pesos(Math.floor(c.valorInicial / 2) - otra) + '. Revisa el otrosí.'
+        /* 01/12 (Oss) · pasar del 50 % ya no frena: aviso, y Contratación lo confirma al registrarla */
+        tope.textContent = malTope ? 'Aviso: pasa del 50 % del valor inicial (el tope es ' + K.pesos(Math.max(0, Math.floor(c.valorInicial / 2) - otra)) + '). Revisa que sea el valor de tu otrosí; Contratación lo confirma al registrarla.'
                                    : 'Valor final de tu contrato: ' + K.pesos(c.valorInicial + v + otra + (cual === 1 ? (c.adicion2 || 0) : 0)) + '.';
         tope.classList.toggle('kc-calc--mal', malTope);
       } else tope.textContent = '';
@@ -297,7 +298,6 @@
         var a = fechaDe(D.inicio), b = fechaDe(D.fin);
         if (a && b && b < a) f.push('un fin después del inicio');
         if (!K.aNumero(D.valor)) f.push('el valor');
-        if (malTope) f.push('un valor que no pase del 50 % del valor inicial');
         if (!cdpOk(D.cdp, anio)) f.push('el CDP');
         if (!pagosOk(D.pagos)) f.push('el total de pagos (de 1 a 24)');
         return f;
