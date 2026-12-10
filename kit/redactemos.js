@@ -546,6 +546,8 @@
         var per = periodoTexto(ctx.periodo);
         preguntar('Hola' + (nombreCorto(o.nombre) ? ', <b>' + K.esc(nombreCorto(o.nombre)) + '</b>' : '') + '. Vamos a redactar juntos tu actividad de esta obligación.' +
           '<span class="rd-aviso">' + K.icono('lupa', 16) + ' Todo lo que me cuentes queda sujeto a verificación. Dime solo lo que hiciste y puedes demostrar: no inventes nada.</span>' +
+          /* 10/12 · cuenta anticipada: aquí se redacta lo YA hecho; lo programado lo escribe él aparte */
+          (o.anticipada ? '<span class="rd-aviso">' + K.icono('calendario', 16) + ' Aquí redactamos lo que <b>ya hiciste</b>. Lo de los días que aún no trabajas escríbelo tú después, en una frase aparte: «Del [fecha] al [fecha] se tiene programado…».</span>' : '') +
           '¿Realizaste esta actividad durante el periodo' + (per ? ' <b>' + K.esc(per) + '</b>' : '') + '?',
           { soloChips: true, chips: [{ t: 'Sí', v: 'si', icono: 'check' }, { t: 'No', v: 'no' }] });
       },

@@ -5342,7 +5342,75 @@ ${js}
     });
     await prueba('motor y calidad llevan la versión nueva', async () => {
       const r = await page.evaluate(() => [KIT.piezas.informeCuentas._estr.version, KIT.piezas.calidad.MOTOR]);
-      igual(r, ['E2026.11.23', 'C2026.11.12d']);
+      igual(r, ['E2026.12.10', 'C2026.11.12d']);
+    });
+    /* 10/12 · CUENTA ANTICIPADA del cierre de diciembre: lo programado no se castiga */
+    await prueba('anticipada: sin la marca, el motor lee igual que antes', async () => {
+      const r = await page.evaluate(() => {
+        const E = KIT.piezas.informeCuentas._estr, OB = 'Apoyar la realización de actividades deportivas con la comunidad';
+        const ctx = { desde: '2026-11-25', hasta: '2026-12-24', informe: 10, total: 10 };
+        return ['Del 18 al 23 de diciembre se tiene programado realizar un (1) torneo de microfútbol con 40 niños de la vereda Kamala.',
+                'Aún no se ha realizado el torneo; está programado para el 22 de diciembre con la comunidad de Kamala.']
+          .map(t => { const R = E.analizar(t, E.preparar(OB, [], '061'), ctx); return R.estado + ':' + R.b.map(b => b.e[0]).join('') + ':' + (R.anticipada ? 'A' : '-'); });
+      });
+      igual(r, ['nueva:gvvrva:-', 'noreq:gggggg:-']);
+    });
+    await prueba('anticipada: programado = resultado verde, soporte gris; aún no realizado no es «no ejecutada»', async () => {
+      const r = await page.evaluate(() => {
+        const E = KIT.piezas.informeCuentas._estr, OB = 'Apoyar la realización de actividades deportivas con la comunidad';
+        const ctx = { desde: '2026-11-25', hasta: '2026-12-24', informe: 10, total: 10, anticipada: { ref: '2026-12-17' } };
+        const a = E.analizar('Del 18 al 23 de diciembre se tiene programado realizar un (1) torneo de microfútbol con 40 niños de la vereda Kamala.', E.preparar(OB, [], '061'), ctx);
+        const b = E.analizar('Aún no se ha realizado el torneo; está programado para el 22 de diciembre con la comunidad de Kamala.', E.preparar(OB, [], '061'), ctx);
+        const c = E.analizar('El 5 de diciembre se entregaron 30 balones a la escuela de la vereda Kamala. Del 18 al 23 de diciembre se tiene programado realizar un (1) torneo con 40 niños.', E.preparar(OB, [], '061'), ctx);
+        return [a.b.map(x => x.e[0]).join(''), a.b[3].como, a.b[5].como, b.estado, c.anticipada.hayHecho && c.anticipada.hayProy, c.b[5].e];
+      });
+      igual(r, ['gvvvvg', 'proyectado', 'proyectado', 'nueva', true, 'amarillo']);
+    });
+    await prueba('anticipada: avisa la mezcla (pasado con fecha futura, programado con fecha pasada, sin fechas)', async () => {
+      const r = await page.evaluate(() => {
+        const E = KIT.piezas.informeCuentas._estr, OB = 'Elaborar y presentar los informes de seguimiento';
+        const ctx = { desde: '2026-11-25', hasta: '2026-12-24', anticipada: { ref: '2026-12-17' } };
+        return ['El 22 de diciembre se realizó un (1) torneo de microfútbol con 40 niños de la vereda Kamala.',
+                'Del 3 al 5 de diciembre se tiene programado revisar 12 expedientes de la Secretaría de Gobierno.',
+                'Se elaborará un (1) informe de cierre para la Secretaría de Gobierno.',
+                'El Decreto 180 del 22 de diciembre de 2015 se aplicó en la revisión de 12 expedientes el 3 de diciembre.']
+          .map(t => E.analizar(t, E.preparar(OB, [], '061'), ctx).anticipada.avisos.map(a => a.tipo).join(',') || '-');
+      });
+      igual(r, ['pasadoFuturo', 'futuroPasado', 'sinFechas', '-']);
+    });
+    await prueba('anticipada: aplica solo si el día de referencia es antes del fin del periodo', async () => {
+      const r = await page.evaluate(() => {
+        const V = KIT.piezas.variacion;
+        return [V.anticipadaCtx(null), V.anticipadaCtx({ ref: '2026-12-17' }), V.anticipadaCtx({ ref: '2026-12-17', fin: '2026-12-24' }), V.anticipadaCtx({ ref: '2026-12-24', fin: '2026-12-24' }), V.anticipadaCtx({ ref: '17/12/2026' }, '2026-12-31')];
+      });
+      igual(r, [null, { ref: '2026-12-17', fin: '' }, { ref: '2026-12-17', fin: '2026-12-24' }, null, { ref: '2026-12-17', fin: '2026-12-31' }]);
+    });
+    await prueba('anticipada: bombillos con «hecho y programado», avisos, pistas y versión en futuro', async () => {
+      const r = await page.evaluate(() => {
+        const I = KIT.piezas.informeCuentas, V = KIT.piezas.variacion, T = KIT.piezas.teayudo;
+        const OB = 'Apoyar la realización de actividades deportivas con la comunidad';
+        const P = V.preparar(I, OB, [], '061');
+        const R = V.medir(I, 'El 22 de diciembre se realizó un torneo con 40 niños de la vereda Kamala. Del 18 al 23 de diciembre se tiene programado realizar dos jornadas.', P, { obl: OB, desde: '2026-11-25', hasta: '2026-12-24', anticipada: { ref: '2026-12-17' } });
+        const ul = V.bombillos(R, 'contratista', () => {});
+        const R2 = V.medir(I, 'Se tiene programado realizar dos jornadas recreativas.', P, { obl: OB, desde: '2026-11-25', hasta: '2026-12-24', anticipada: { ref: '2026-12-17' } });
+        return [ul.querySelectorAll('.var-bom__i--ant').length, ul.querySelectorAll('.var-bom__i--antav').length,
+          T.pistas(R, OB, '').some(p => p.k === 'ant'), /programado/.test(T._versionLocal ? T._versionLocal(R2, OB, 'x') : 'programado'),
+          V.tecnico(R2, R2.b[5])];
+      });
+      igual(r, [1, 1, true, true, 'Lo programado se verifica cuando se ejecute']);
+    });
+    await prueba('anticipada: la calidad lee igual el soporte de lo programado (gris) y mide en menos de 5 ms', async () => {
+      const r = await page.evaluate(() => {
+        const I = KIT.piezas.informeCuentas, V = KIT.piezas.variacion, Q = KIT.piezas.calidad;
+        const obls = [{ n: 1, texto: 'Elaborar y presentar los informes de seguimiento', actual: 'Del 18 al 24 de diciembre se tiene programado elaborar un (1) informe de seguimiento para la Secretaría de Gobierno.', soporte: 0 }];
+        const sin = Q.deCuenta(I, V, obls, { obligaciones: [1], cuentas: [] }, '061', { desde: '2026-11-25', hasta: '2026-12-24' });
+        const con = Q.deCuenta(I, V, obls, { obligaciones: [1], cuentas: [] }, '061', { desde: '2026-11-25', hasta: '2026-12-24', anticipada: { ref: '2026-12-17' } });
+        const E = I._estr, t = 'El 5 de diciembre se entregaron 30 balones a la escuela de la vereda Kamala. Del 18 al 23 de diciembre se tiene programado realizar un (1) torneo con 40 niños. '.repeat(8);
+        const P = E.preparar('Apoyar actividades deportivas', [], '061'); let mx = 0;
+        for (let i = 0; i < 30; i++) { const t0 = performance.now(); E.analizar(t + i, P, { desde: '2026-11-25', hasta: '2026-12-24', anticipada: { ref: '2026-12-17' } }); mx = Math.max(mx, performance.now() - t0); }
+        return [sin.o[1].charAt(5), con.o[1].charAt(5), mx < 5];
+      });
+      igual(r, ['r', 'g', true]);
     });
     /* 23/11 · caso SHARITZA 249 cuenta 3: «se adjunta … en el Drive» sin nada cargado = rojo «súbelo aquí», no naranja «dónde» */
     await prueba('dice que adjunta sin nada cargado: rojo «súbelo aquí»; con el adjunto, verde', async () => {

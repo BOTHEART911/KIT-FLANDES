@@ -103,6 +103,8 @@
     if (!R || !R.b || R.estado === 'general' || R.estado === 'noreq') return out;
     if (R.estado === 'vacia') return [{ k: -1, e: 'rojo', txt: 'Escribe primero lo que hiciste en este periodo; luego te digo qué le falta.' }];
     var T = tema(obl, texto);
+    /* 10/12 · cuenta anticipada (cierre de diciembre): primero, si mezcla lo hecho con lo programado */
+    if (R.anticipada) (R.anticipada.avisos || []).forEach(function (a) { out.push({ k: 'ant', e: 'amarillo', txt: a.d }); });
     R.b.forEach(function (b) {
       if (b.e !== 'rojo' && b.e !== 'amarillo') return;
       if (b.corchete) { out.push({ k: b.k, e: 'rojo', txt: 'Llena lo que está entre corchetes: ' + b.corchete.map(function (x) { return '[' + x + ']'; }).join(', ') + '. Mientras siga entre corchetes, este bombillo queda en rojo.' }); return; }
@@ -151,6 +153,15 @@
     if (t && !/[.!?…]$/.test(t)) t += '.';
     var rojo = {}; (R && R.b || []).forEach(function (b) { if (b.e === 'rojo' && !b.corchete) rojo[b.k] = 1; });
     var mas = [];
+    /* 10/12 · cuenta anticipada: si lo que escribió es programado, lo que falta también va como programado */
+    var proy = R && R.anticipada && R.anticipada.hayProy && !R.anticipada.hayHecho;
+    if (proy) {
+      if (rojo[4]) mas.push('Se tiene programado del [fecha] al [fecha].');
+      if (rojo[1]) mas.push('Serán [número] ' + T.cu + '.');
+      if (rojo[2]) mas.push('Para ' + (/^\[/.test(T.qu) ? T.qu : '[' + T.qu + ']') + '.');
+      if (rojo[3]) mas.push('Quedará [' + T.ent.join(' o ') + '].');
+      return mas.length ? (t + ' ' + mas.join(' ')).trim() : t;
+    }
     if (rojo[4]) mas.push('Lo realicé el [fecha].');
     if (rojo[1]) mas.push('En total fueron [número] ' + T.cu + '.');
     if (rojo[2]) mas.push('Se benefició ' + (/^\[/.test(T.qu) ? T.qu : '[' + T.qu + ']') + '.');
@@ -537,6 +548,6 @@
     armarMotivo: armarMotivo, negrita: negrita,
     registrar: encolar,   /* 10/11 · la medición de «Redactemos juntos» va a la misma cola */
     /* para las pruebas */
-    _guardar: guardar_, _tema: tema, _faltan: faltanParaIA, _enviar: enviar, COLA_K: COLA_K, ENVIO_K: ENVIO_K
+    _guardar: guardar_, _tema: tema, _faltan: faltanParaIA, _versionLocal: versionLocal, _enviar: enviar, COLA_K: COLA_K, ENVIO_K: ENVIO_K
   };
 }());

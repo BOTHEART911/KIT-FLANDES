@@ -899,6 +899,98 @@
       return hallado;
     }
 
+    /* ══ 10/12 · CUENTA ANTICIPADA (cierre de diciembre, Diciembre1210.gs) ══
+       Desde el día de liberación, la penúltima y la última cuenta se reportan antes de que
+       termine el periodo: el contratista escribe en PASADO lo que ya hizo y como PROGRAMADO
+       lo de los días que aún no trabaja («Del 18 al 24 de diciembre se tiene programado…»).
+       ctx.anticipada = { ref: 'aaaa-mm-dd' } (el día del primer reporte o el de hoy en el borrador).
+       Lo proyectado no se castiga: vale como resultado si dice qué hará, su soporte no se juzga
+       y no se lee como «no ejecutada». Se avisa (ámbar, sin restar) cuando mezcla: pasado con
+       una fecha que aún no llega, o programado con una fecha que ya pasó. Oss 10/12/2026. */
+    var PROY_MARCA = /\b(se tienen? (programad|previst|planead|proyectad|agendad)|tienen? (programad|previst|planead|agendad)|(esta|estan|queda|quedan) (programad|previst|agendad|planead)|(programad|previst|agendad|planead)[oa]s? (para|del|desde|entre|el|en|los|las)|se (programa|proyecta|planea|preve|espera|pretende) (realizar|hacer|elaborar|entregar|adelantar|ejecutar|llevar|desarrollar|atender|apoyar|acompanar|participar|presentar|asistir|continuar|cerrar|terminar|finalizar|culminar|consolidar|radicar|publicar|enviar)|pendientes? (por|de) (realizar|ejecutar|entregar|elaborar|adelantar|presentar)|por realizar|a realizar el|se continuara|se van? a|vamos a|voy a|proyecto (realizar|hacer|elaborar|entregar))/;
+    var PROY_FUT_T = /[a-zñ]{3,}(ará|arán|erá|erán|irá|irán|aré|eré|iré|aremos|eremos|iremos)(?![a-zñáéíóú])/;
+    /* el futuro escrito sin tilde («se realizara»): solo con verbos de gestión, para no confundir «se generan», «se separan» */
+    var PROY_FUT_B = /\bse (realiz|elabor|entreg|present|ejecut|desarroll|adelant|llev|radic|envi|remit|consolid|atend|apoy|acompan|particip|asist|continu|organiz|actualiz|capacit|visit|socializ|public|termin|finaliz|culmin|cerr)aran?\b/;
+    var PASADO_T = /[a-zñ]{3,}(ó|é)(?![a-zñáéíóú])/;
+    var PASADO_B = /\b([a-z]{3,}(aron|ieron)|fue|fueron|hubo|hice|hizo|hicimos|estuve|estuvo|asisti|asistio|se (ha|han) [a-z]+(ado|ido)s?|(he|hemos|ha|han) [a-z]+(ado|ido)s?)\b/;
+    var PLAN_QUE = /\b(realizar|hacer|elaborar|entregar|presentar|radicar|proyectar|consolidar|publicar|enviar|remitir|atender|apoyar|acompanar|participar|asistir|adelantar|ejecutar|desarrollar|cerrar|terminar|finalizar|culminar|revisar|actualizar|organizar|cargar|diligenciar|levantar|construir|disenar|formular|socializar|capacitar|visitar|registrar|digitalizar|archivar|tramitar|responder|liquidar|verificar|implementar|instalar|configurar)\b/;
+    function proyectaAlgo(t) {
+      var L = bajo(t);
+      return PROY_MARCA.test(L) || PROY_FUT_B.test(L) || PROY_FUT_T.test(String(t || '').toLowerCase());
+    }
+    function fechasFrase(Lf, y0) {
+      var out = [], m;
+      RANGO_RX.lastIndex = 0;
+      while ((m = RANGO_RX.exec(Lf))) {
+        var mes = (m[2].match(new RegExp('(' + MESES + ')(?:\\s+(?:de|del)\\s+\\d{4})?')) || [''])[0];
+        var a1 = isoDeTexto(/\//.test(m[1]) || new RegExp(MESES).test(m[1]) ? m[1] : m[1] + ' de ' + mes, y0), a2 = isoDeTexto(m[2], y0);
+        if (a1) out.push({ iso: a1, i: m.index, f: m.index + m[0].length, x: m[1], rango: true });
+        if (a2) out.push({ iso: a2, i: m.index, f: m.index + m[0].length, x: m[2], rango: true });
+      }
+      FECHA_RX.lastIndex = 0;
+      /* «20-10-2026 AL 19-11-2026», «del 01/12/2026 al 15/12/2026» */
+      var RNUM = /(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})\s*(?:al|a|hasta(?: el)?|y(?: el)?|-)\s*(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/g;
+      while ((m = RNUM.exec(Lf))) {
+        var n1 = isoDeTexto(m[1], y0), n2 = isoDeTexto(m[2], y0);
+        if (n1) out.push({ iso: n1, i: m.index, f: m.index + m[0].length, x: m[1], rango: true });
+        if (n2) out.push({ iso: n2, i: m.index, f: m.index + m[0].length, x: m[2], rango: true });
+      }
+      var rg = out.slice();
+      while ((m = FECHA_RX.exec(Lf))) {
+        var mi = m.index, mf = mi + m[0].length;
+        if (rg.some(function (r) { return mi >= r.i && mf <= r.f; })) continue;   /* ya leída dentro de su rango */
+        var z = isoDeTexto(m[0], y0); if (z) out.push({ iso: z, i: mi, f: mf, x: m[0] });
+      }
+      return out;
+    }
+    function largo(iso) { var p = iso.split('-'); return +p[2] + ' de ' + ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][+p[1] - 1]; }
+    /** -> { frases: [{i, f, tipo: 'hecho'|'proy'|''}], avisos: [{tipo, i, f, x, d}], hayProy, hayHecho, ref } */
+    function proyeccion(t, ref, CIT) {
+      var L = bajo(t), low = String(t).toLowerCase(), y0 = +ref.slice(0, 4), out = { frases: [], avisos: [], hayProy: false, hayHecho: false, ref: ref };
+      var re = /[^.;\n!?]+/g, m;
+      function enCita(a, b) { for (var c = 0; c < (CIT || []).length; c++) if (CIT[c][2] !== 'programada' && a >= CIT[c][0] && b <= CIT[c][1]) return true; return false; }
+      while ((m = re.exec(L))) {
+        var i = m.index, f = i + m[0].length, Lf = m[0], Tf = low.slice(i, f);
+        if (!/[a-z]{3}/.test(Lf)) continue;
+        while (i < f && /\s/.test(L.charAt(i))) i++;
+        var fs = fechasFrase(Lf, y0).filter(function (x) { return !enCita(m.index + x.i, m.index + x.f); });
+        var fut = fs.filter(function (x) { return x.iso > ref; }), pas = fs.filter(function (x) { return x.iso <= ref; });
+        var marca = PROY_MARCA.test(Lf) || PROY_FUT_B.test(Lf) || PROY_FUT_T.test(Tf);
+        /* lo negado («aún no se ha realizado», «no se entregó») no es algo hecho */
+        var NEG = /\b(no|ni|nunca|tampoco)\s+(se\s+)?(le\s+|les\s+|lo\s+|la\s+)?(ha\s+|han\s+|he\s+|hemos\s+)?[a-zñáéíóú]+/g;
+        var pasado = !marca && (PASADO_B.test(Lf.replace(NEG, ' ')) || PASADO_T.test(Tf.replace(NEG, ' ')));
+        /* sin verbo que lo diga, solo una fecha suelta que aún no llega lo vuelve programado (no el rango del periodo) */
+        var futSolas = fut.filter(function (x) { return !x.rango; });
+        var tipo = marca ? 'proy' : pasado ? 'hecho' : futSolas.length ? 'proy' : pas.length ? 'hecho' : '';
+        out.frases.push({ i: i, f: f, tipo: tipo });
+        /* «Durante el periodo del 25 de noviembre al 24 de diciembre se realizó…» nombra el periodo: el rango no es la fecha de un hecho */
+        var futS = fut.filter(function (x) { return !x.rango; });
+        if (tipo === 'proy') out.hayProy = true; else if (tipo === 'hecho') out.hayHecho = true;
+        var x0 = fut[0] || pas[0];
+        if (pasado && futS.length) out.avisos.push({ tipo: 'pasadoFuturo', i: i, f: f, x: t.slice(m.index + futS[0].i, m.index + futS[0].f),
+          d: 'Escribes en pasado algo del ' + largo(futS[0].iso) + ', que todavía no llega. Si lo tienes programado, escríbelo así: «Del … al … se tiene programado…».' });
+        else if (marca && pas.length && !fut.length) out.avisos.push({ tipo: 'futuroPasado', i: i, f: f, x: t.slice(m.index + pas[0].i, m.index + pas[0].f),
+          d: 'Escribes como programado algo del ' + largo(pas[0].iso) + ', que ya pasó. Si ya lo hiciste, escríbelo en pasado: «El ' + largo(pas[0].iso) + ' se realizó…».' });
+        else if (marca && !fs.length) out.avisos.push({ tipo: 'sinFechas', i: i, f: f, x: '',
+          d: 'Di qué días lo tienes programado: «Del [fecha] al [fecha] se tiene programado…».' });
+        void x0;
+      }
+      return out;
+    }
+    /** Lo que dice que HARÁ en una frase programada: el verbo o el producto -> {i, f} o null */
+    function planDe(t, A) {
+      var L = bajo(t);
+      for (var q = 0; q < A.frases.length; q++) {
+        var fr = A.frases[q];
+        if (fr.tipo !== 'proy') continue;
+        var s = L.slice(fr.i, fr.f), m = PLAN_QUE.exec(s) || PROY_FUT_B.exec(s);
+        if (!m) { var mt = PROY_FUT_T.exec(String(t).toLowerCase().slice(fr.i, fr.f)); if (mt) m = mt; }
+        if (m) { var a = fr.i + m.index; var e = a + m[0].length, rest = L.slice(e, fr.f), mm = /^\s+((?:un|una|dos|tres|cuatro|cinco|el|la|los|las|\(\d+\)|\d+)\s+)*(?:\(\d+\)\s+)?[a-z]{3,}/.exec(rest);
+          return { i: a, f: mm ? e + mm[0].length : e }; }
+      }
+      return null;
+    }
+
     function analizar(texto, P, ctx) {
       ctx = ctx || {};
       /* 12/11 · tildes «sueltas» (copiado del celular o del Mac: «Firme» + tilde) y espacios duros: se normaliza */
@@ -911,6 +1003,9 @@
       var t = t0.replace(MARCA_RE, function (m0, a, b, i0) { var x = (a !== undefined ? a : b).trim(); if (!esMarcador(x)) return m0; CORCH.push({ i: i0, f: i0 + m0.length, x: x }); return new Array(m0.length + 1).join(' '); });
       var R = { pct: null, con: null, plantillas: 0, frases: 0, orden: false, ident: false, rep: [], cifraIgual: [], b: [], corchetes: CORCH };
       var vacio = !t.trim() || t === '-' || t.length < 3, noreq = !vacio && ((NO_REQ.test(st(t)) && !cifrasCon(t, P.L, P.nC).length) || NO_EJEC.test(st(t)) || noEjecutada(t, P.nC));
+      /* 10/12 · cuenta anticipada: «aún no se ha realizado; está programado para el 22» no es «no ejecutada» */
+      var ANT = ctx.anticipada && /^\d{4}-\d{2}-\d{2}$/.test(String(ctx.anticipada.ref || '')) ? ctx.anticipada : null;
+      if (noreq && ANT && !NO_REQ.test(st(t)) && proyectaAlgo(t)) noreq = false;
       var ultima = ctx.ultima === true || (Number(ctx.total) > 0 && Number(ctx.informe) >= Number(ctx.total));
       var cierre = !ctx.general && P.obl && esCierre(P.obl) && !ultima;
       if (ctx.general || cierre || noreq) {
@@ -1033,6 +1128,23 @@
       var so = bSoporte(t, P.obl, ctx.soporte);
       R.b.push({ k: 5, e: so.e, d: so.d, r: so.r || [], como: so.como, xp: so.x });
       /* el fragmento que detectó cada bombillo (para el lenguaje del revisor) y por qué se marcó repetida */
+      /* 10/12 · cuenta anticipada: lo hecho se mide como siempre; lo programado no se castiga */
+      if (ANT) {
+        var A = proyeccion(t, ANT.ref, CIT);
+        R.anticipada = { ref: ANT.ref, hayProy: A.hayProy, hayHecho: A.hayHecho, avisos: A.avisos,
+          hecho: A.frases.filter(function (z) { return z.tipo === 'hecho'; }).map(function (z) { return [z.i, z.f]; }),
+          proyectado: A.frases.filter(function (z) { return z.tipo === 'proy'; }).map(function (z) { return [z.i, z.f]; }) };
+        var enProy = function (i) { return A.frases.some(function (z) { return z.tipo === 'proy' && i >= z.i && i < z.f; }); };
+        var b3 = R.b[3];
+        if (b3.e === 'verde' && b3.r.length && enProy(b3.r[0][0])) { b3.como = 'proyectado'; b3.d = 'Programado: «' + t0.slice(b3.r[0][0], b3.r[0][1]) + '».'; }
+        else if (b3.e === 'rojo' && A.hayProy) {
+          var pl = planDe(t, A);
+          if (pl) R.b[3] = { k: 3, e: 'verde', d: 'Programado: «' + t0.slice(pl.i, pl.f) + '».', r: [[pl.i, pl.f]], como: 'proyectado' };
+          else b3.ayuda = 'Di qué vas a hacer y qué quedará: «se tiene programado elaborar el informe de cierre».';
+        }
+        if (A.hayProy && !A.hayHecho && R.b[5].e !== 'verde') R.b[5] = { k: 5, e: 'gris', d: 'Lo que tienes programado se soporta cuando lo hagas: ahora no se juzga.', r: [], como: 'proyectado' };
+        if (R.b[4].e === 'rojo' && A.hayProy) R.b[4].ayuda = 'Escribe los días: «Del 18 al 24 de diciembre se tiene programado…».';
+      }
       R.b.forEach(function (b) { if (b.k > 0 && b.r.length) b.x = t0.slice(b.r[0][0], b.r[0][1]); });
       R.b[5].n = ctx.soporte || 0;
       CORCH.forEach(function (c) {
@@ -1047,7 +1159,7 @@
       return R;
     }
 
-    return { version: 'E2026.11.23', st: st, tokens: tokens, clasificar: clasificar, lexico: lexico, esqueleto: esqueleto, marcas: marcas, preparar: preparar, analizar: analizar, cifrasCon: cifrasCon, kDeCorchete: kDeCorchete, esMarcador: esMarcador, marcadores: marcadores,
+    return { version: 'E2026.12.10', st: st, proyeccion: proyeccion, proyectaAlgo: proyectaAlgo, tokens: tokens, clasificar: clasificar, lexico: lexico, esqueleto: esqueleto, marcas: marcas, preparar: preparar, analizar: analizar, cifrasCon: cifrasCon, kDeCorchete: kDeCorchete, esMarcador: esMarcador, marcadores: marcadores,
              citas: citas, noEjecutada: noEjecutada, gemela: gemela, igualdad: igualdad, U: { N: N, MIN_ESQ: MIN_ESQ, U_EST: U_EST, MIN_FRASE: MIN_FRASE } };
 
   }());

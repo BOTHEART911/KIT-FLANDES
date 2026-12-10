@@ -94,6 +94,19 @@
     return { desde: '', hasta: '', sinPeriodo: true };
   }
 
+  /**
+   * 10/12 · CUENTA ANTICIPADA (cierre de diciembre). a = lo que manda el CORE
+   * ({ ref, fin }) o { ref } directo. Aplica si hay ref y el periodo termina después
+   * (o aún no se sabe el fin, en el borrador). -> { ref: 'aaaa-mm-dd' } o null
+   */
+  function anticipadaCtx(a, hasta) {
+    if (!a) return null;
+    var ref = iso(a.ref), fin = iso(a.fin || hasta || '');
+    if (!ref) return null;
+    if (fin && ref >= fin) return null;
+    return { ref: ref, fin: fin };
+  }
+
   /** Prepara una obligación UNA vez (léxico y esqueletos anteriores). */
   function preparar(I, oblTexto, prev, nContrato) { return I._estr.preparar(oblTexto, prev || [], nContrato); }
 
@@ -107,6 +120,8 @@
       n: ctx.n, hermanas: ctx.hermanas,
       /* 12/11 (tarde) · la entrega documental al cierre solo se mide en la última cuenta */
       informe: ctx.informe, total: ctx.total, ultima: ctx.ultima,
+      /* 10/12 · cuenta anticipada del cierre de diciembre: { ref: 'aaaa-mm-dd' } */
+      anticipada: anticipadaCtx(ctx.anticipada, ctx.hasta),
       avisarPeriodo: !!ctx.avisarPeriodo && !(iso(ctx.desde) && iso(ctx.hasta))
     });
   }
@@ -168,9 +183,11 @@
         return 'Estructura igual a la cuenta ' + R.con + ' (' + R.pct + ' %)';
       case 1: return b.e === 'verde' ? (b.como === 'lista' ? 'Relacionó uno por uno' + x : b.como === 'uno' ? 'Un producto con nombre' + x : 'Cuantificó y acompañó la cifra' + x) : (b.como === 'generica' ? 'Cifra sin decir cuáles' + x : 'No cuantificó: ninguna cifra acompañada de lo que se contó');
       case 2: return b.e === 'verde' ? 'Indicó destinatario o participante' + x : 'No indicó destinatario ni participante';
-      case 3: return b.e === 'verde' ? (b.como === 'hallazgo' ? 'Dejó el hallazgo de la revisión' + x : 'Dejó entregable verificable' + x) : 'No dejó resultado ni entregable verificable';
+      case 3: if (b.como === 'proyectado') return 'Dejó programado' + x;
+        return b.e === 'verde' ? (b.como === 'hallazgo' ? 'Dejó el hallazgo de la revisión' + x : 'Dejó entregable verificable' + x) : 'No dejó resultado ni entregable verificable';
       case 4: return b.e === 'verde' ? 'Ubicó en el tiempo dentro del periodo' + x + (citaFecha(R) ? ' (cita «' + citaFecha(R) + '»: no se juzga)' : '') : (b.e === 'amarillo' ? 'Fecha de ejecución fuera del periodo de la cuenta' + x : 'No ubicó la actividad en el tiempo');
       default:
+        if (b.como === 'proyectado') return 'Lo programado se verifica cuando se ejecute';
         if (b.como === 'cargado') return 'Tiene soporte en evidencias (' + b.n + ')';
         if (b.como === 'noRequiere') return 'Declaró que no requiere adjunto' + x;
         if (b.como === 'noRequiereProducto') return 'Declaró que no requiere adjunto, pero menciona un producto elaborado: «' + (b.x2 || b.xp || '') + '»';
@@ -210,6 +227,39 @@
       });
       ul.appendChild(li);
     });
+    /* 10/12 · cuenta anticipada: lo hecho y lo programado, y los avisos cuando se mezclan (no restan) */
+    if (R.anticipada) {
+      var A = R.anticipada;
+      if (A.hayProy || A.hayHecho) {
+        var liA = K.nodo('<li class="var-bom__i var-bom__i--ant"><button type="button" class="var-bom__b"><span class="var-bom__luz" aria-hidden="true"></span><span class="var-bom__tx"><b>' +
+          (modo === 'revisor' ? 'Cuenta anticipada: ' + (A.hayHecho && A.hayProy ? 'separa lo ejecutado de lo programado' : A.hayProy ? 'todo es programado' : 'todo es ejecutado') :
+            (A.hayHecho && A.hayProy ? 'Separaste lo que ya hiciste de lo que tienes programado' : A.hayProy ? 'Escribiste lo que tienes programado' : 'Escribiste lo que ya hiciste')) +
+          '</b><small>' + (modo === 'revisor' ? 'Toca para ver lo programado resaltado. Lo programado no se juzga hasta que se ejecute.' :
+            'Toca para ver resaltado lo programado. Lo que ya hiciste va en pasado; lo de los días que aún no trabajas, como programado.') + '</small></span></button></li>');
+        liA.querySelector('button').addEventListener('click', function () {
+          K.vibrar(6);
+          var activo = liA.classList.contains('var-bom__i--sel');
+          Array.prototype.forEach.call(ul.querySelectorAll('.var-bom__i--sel'), function (z) { z.classList.remove('var-bom__i--sel'); });
+          if (!activo) liA.classList.add('var-bom__i--sel');
+          if (alTocar) alTocar(activo ? -1 : 'proy', activo ? [] : A.proyectado, { k: 'proy' });
+        });
+        ul.appendChild(liA);
+      }
+      (A.avisos || []).forEach(function (a) {
+        var tA = modo === 'revisor' ? (a.tipo === 'pasadoFuturo' ? 'Reporta como hecho algo con fecha que aún no llegaba' : a.tipo === 'futuroPasado' ? 'Reporta como programado algo con fecha ya pasada' : 'Programado sin fechas')
+          : (a.tipo === 'pasadoFuturo' ? '¿Ya pasó o lo tienes programado?' : a.tipo === 'futuroPasado' ? '¿Lo tienes programado o ya lo hiciste?' : '¿Qué días lo tienes programado?');
+        var li2 = K.nodo('<li class="var-bom__i var-bom__i--amarillo var-bom__i--antav"><button type="button" class="var-bom__b"><span class="var-bom__luz" aria-hidden="true"></span><span class="var-bom__tx"><b>' +
+          K.esc(tA) + '</b><small>' + K.esc(a.d) + '</small></span><span class="var-sr">revisar</span></button></li>');
+        li2.querySelector('button').addEventListener('click', function () {
+          K.vibrar(6);
+          var activo = li2.classList.contains('var-bom__i--sel');
+          Array.prototype.forEach.call(ul.querySelectorAll('.var-bom__i--sel'), function (z) { z.classList.remove('var-bom__i--sel'); });
+          if (!activo) li2.classList.add('var-bom__i--sel');
+          if (alTocar) alTocar(activo ? -1 : 'antav', activo ? [] : [[a.i, a.f]], { k: 'antav' });
+        });
+        ul.appendChild(li2);
+      });
+    }
     if (R.cifraIgual && R.cifraIgual.length) {
       var c = R.cifraIgual[0];
       ul.appendChild(K.nodo('<li class="var-bom__i var-bom__i--info"><span class="var-bom__b"><span class="var-bom__luz" aria-hidden="true"></span><span class="var-bom__tx">' +
@@ -241,6 +291,7 @@
     if (R.estado === 'general' || R.estado === 'noreq') return '';
     if (R.estado === 'vacia') return 'Escribe la actividad de este periodo para medirla.';
     if (R.corchetes && R.corchetes.length) return 'Llena lo que está entre [corchetes] con tus datos reales: mientras siga así, ese bombillo queda en rojo.';
+    if (R.anticipada && R.anticipada.avisos && R.anticipada.avisos.length && R.anticipada.avisos[0].tipo !== 'sinFechas') return R.anticipada.avisos[0].d;
     var faltan = R.b.filter(function (b) { return b.k >= 1 && b.k <= 4 && b.e === 'rojo'; }).map(function (b) { return ['', 'cuántos', 'para quién', 'qué resultado', 'cuándo'][b.k]; });
     if (R.estado === 'repetida') return R.b[0].d + ' Cambiar palabras no basta: cuenta qué hiciste distinto en este periodo' + (faltan.length ? ', y di ' + faltan.join(', ') + '.' : '.');
     if (faltan.length) return (R.pct === null ? '' : 'Cambiaste la forma de escribir. ') + 'Ahora enriquécela: di ' + faltan.join(', ') + '.';
@@ -266,14 +317,14 @@
     var caja = K.nodo('<div class="var-cmp" role="region" aria-label="Comparación con la cuenta anterior"></div>');
     var per = periodo(d, ctx.desde, ctx.hasta);
     var P = preparar(I, o.texto, prev, nContrato);
-    var R = medir(I, o.actual, P, { obl: o.texto, desde: per.desde, hasta: per.hasta, soporte: o.soporte, nContrato: nContrato, n: o.n, hermanas: ctx.hermanas, informe: informe, total: ctx.total });
+    var R = medir(I, o.actual, P, { obl: o.texto, desde: per.desde, hasta: per.hasta, soporte: o.soporte, nContrato: nContrato, n: o.n, hermanas: ctx.hermanas, informe: informe, total: ctx.total, anticipada: anticipadaCtx(ctx.anticipada, per.hasta) });
     caja.appendChild(K.nodo('<div class="var-cmp__pas">' + pastilla(R) + '</div>'));
     var actual = String(o.actual || '').trim();
     var b = K.nodo('<div class="var-cmp__txt var-cmp__act"></div>');
     function pintarActual(rangos, clase) { b.innerHTML = actual ? resaltar(actual, rangos, clase) : '<i>Sin actividades escritas.</i>'; }
     if (R.estado !== 'general' && R.estado !== 'noreq' && R.estado !== 'vacia') {
       caja.appendChild(bombillos(R, 'revisor', function (k, rangos) {
-        if (k < 0) pintarActual(R.rep, 'var-rep'); else pintarActual(rangos, k === 0 ? 'var-rep' : 'var-hit');
+        if (k < 0) pintarActual(R.rep, 'var-rep'); else pintarActual(rangos, k === 0 ? 'var-rep' : k === 'proy' ? 'var-proy' : 'var-hit');
       }));
     }
     if (!prev.length) {
@@ -306,7 +357,7 @@
     var rep = 0, comp = 0, filas = [];
     obls.forEach(function (o) {
       var prev = previosDe(d, o.n);
-      var R = medir(I, o.actual, preparar(I, o.texto, prev, nContrato), { obl: o.texto, desde: per.desde, hasta: per.hasta, soporte: o.soporte, nContrato: nContrato, n: o.n, hermanas: hermanasDe(obls, o.n), informe: informe, total: ctx.total });
+      var R = medir(I, o.actual, preparar(I, o.texto, prev, nContrato), { obl: o.texto, desde: per.desde, hasta: per.hasta, soporte: o.soporte, nContrato: nContrato, n: o.n, hermanas: hermanasDe(obls, o.n), informe: informe, total: ctx.total, anticipada: anticipadaCtx(ctx.anticipada, per.hasta) });
       if (R.estado === 'general' || R.estado === 'noreq') return;
       if (R.pct !== null) { comp++; if (R.estado === 'repetida') rep++; }
       filas.push({ o: o, R: R });
@@ -329,7 +380,7 @@
   K.piezas.variacion = {
     ic: ic, anteriores: anteriores, olvidar: olvidar, previosDe: previosDe, periodo: periodo,
     preparar: preparar, medir: medir, resaltar: resaltar, bombillos: bombillos, verdes: verdes,
-    pastilla: pastilla, consejo: consejo, tecnico: tecnico, preguntas: PREGUNTAS, hermanasDe: hermanasDe, citaFecha: citaFecha,
+    pastilla: pastilla, consejo: consejo, anticipadaCtx: anticipadaCtx, tecnico: tecnico, preguntas: PREGUNTAS, hermanasDe: hermanasDe, citaFecha: citaFecha,
     panelComparar: panelComparar, resumen: resumen, ESPERA: 300
   };
 }());

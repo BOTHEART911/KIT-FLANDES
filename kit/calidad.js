@@ -108,7 +108,8 @@
     var o = {};
     (obls || []).forEach(function (x) {
       var R = V.medir(I, x.actual, V.preparar(I, x.texto, V.previosDe(d, x.n), nContrato),
-        { obl: x.texto, desde: per.desde, hasta: per.hasta, soporte: x.soporte, nContrato: nContrato, n: x.n, hermanas: V.hermanasDe ? V.hermanasDe(obls, x.n) : null });
+        { obl: x.texto, desde: per.desde, hasta: per.hasta, soporte: x.soporte, nContrato: nContrato, n: x.n, hermanas: V.hermanasDe ? V.hermanasDe(obls, x.n) : null,
+          anticipada: per.anticipada || null });
       var c = codigo(R);
       if (c) o[x.n] = c;
     });
