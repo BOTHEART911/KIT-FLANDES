@@ -70,8 +70,11 @@
 
   /* ---------------- reglas ---------------- */
 
+  var TILDES = { 'Á': 'A', 'É': 'E', 'Í': 'I', 'Ó': 'O', 'Ú': 'U', 'Ü': 'U', 'á': 'a', 'é': 'e', 'í': 'i', 'ó': 'o', 'ú': 'u', 'ü': 'u' };
   function sinTildes(s) {
-    return String(s || '').replace(/ñ/g, '\u0001').replace(/Ñ/g, '\u0002').normalize('NFD').replace(/[̀-ͯ]/g, '')
+    s = String(s || '');
+    if (!String.prototype.normalize) return s.replace(/[ÁÉÍÓÚÜáéíóúü]/g, function (c) { return TILDES[c]; });
+    return s.replace(/ñ/g, '\u0001').replace(/Ñ/g, '\u0002').normalize('NFD').replace(/[̀-ͯ]/g, '')
       .replace(/\u0001/g, 'ñ').replace(/\u0002/g, 'Ñ');
   }
   function N(s) { return sinTildes(s).toUpperCase().replace(/\s+/g, ' ').trim(); }
@@ -150,14 +153,19 @@
     if (m) out.proceso = ('00' + (+m[1])).slice(-3);
 
     /* Tipo */
-    m = /TIPO\s+DE\s+CONTRATO\s*:?\s*(.+?)\s*(?:\.\s|ENTIDAD\s+CONTRATANTE|\n|$)/.exec(N(t.split('\n').slice(0, 30).join(' ')));
+    var cab = P.slice(0, Math.max(600, P.search(/ENTRE\s+LOS\s+SUSCRITOS/)));
+    m = /TIPO\s+DE\s+CONTRATO\s*:?\s*(.+?)\s*(?:ENTIDAD\s+CONTRATANTE|CONTRATISTA\s*:|N[O°º]\.?\s*PROCESO|$)/.exec(cab);
     if (m) out.tipo = m[1].replace(/[\.\s]+$/, '');
 
     /* Contratista, identificación y correo (del encabezado) */
     m = /CONTRATISTA\s*:\s*(.+?)\s+(?:IDENTIFICACION|NIT|C\.?\s*C\.?)\b/.exec(P);
     if (m) out.nombre = m[1].replace(/[\.\s,]+$/, '');
-    m = /IDENTIFICACION\s*:?\s*(?:C\.?\s*C\.?|NIT\.?|CEDULA[A-Z ]*)?\s*(?:N[O°º]\.?)?\s*:?\s*(\d[\d\.\s]{4,16}\d(?:\s*-\s*\d)?)/.exec(P);
+    var ic = cab.search(/CONTRATISTA\s*:/);
+    var trasC = ic >= 0 ? cab.slice(ic) : cab;
+    m = /^CONTRATISTA\s*:.{0,160}?\bNIT\.?\s*(?:N[O°º]\.?)?\s*:?\s*(\d[\d\.\s]{6,14}\d\s*-?\s*\d)/.exec(trasC) ||
+        /IDENTIFICACION\s*:?\s*(?:C\.?\s*C\.?|NIT\.?|CEDULA[A-Z ]*)?\s*(?:N[O°º]\.?)?\s*:?\s*(\d[\d\.\s]{4,16}\d(?:\s*-\s*\d)?)/.exec(trasC);
     if (m) out.documento = m[1].replace(/\D/g, '');
+    if (out.documento === '8001000556') out.documento = '';   /* el NIT del municipio */
     m = /CORREO\s+ELECTRONICO\s*:?\s*([A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,})/.exec(P);
     if (m) out.correo = m[1].toLowerCase().replace(/\.+$/, '');
 
@@ -172,20 +180,29 @@
     }
 
     /* Valor: la cláusula Valor, el número entre paréntesis ($36.000.000) */
-    var iv = P.search(/\bVALOR\s*:/);
+    /* Valor: la cláusula "Valor:" (con dos puntos: en las obligaciones dice "por un valor de"); el MAYOR
+       valor en pesos de esa cláusula (después viene el valor de cada pago) */
+    var iv = P.search(/\bVALOR(\s+DEL\s+CONTRATO)?\s*:/);
     if (iv >= 0) {
-      m = /\(\s*\$\s*([\d\.\,\s]+?)\s*(?:M\/?CTE)?\s*\)/.exec(P.slice(iv, iv + 700)) || /\$\s*([\d\.\,]{5,})/.exec(P.slice(iv, iv + 700));
-      if (m) {
-        var v = m[1].replace(/\s/g, '').replace(/,(\d{2})$/, '').replace(/[\.,]/g, '');
-        if (+v > 0) out.valor = +v;
+      var vz = P.slice(iv, iv + 700), fin = vz.search(/FORMA\s+DE\s+PAGO|IMPUTACION/);
+      if (fin > 0) vz = vz.slice(0, fin);
+      var reV = /\$\s*([\d][\d\.\,'’´\s]{3,18}\d)/g, mv, mayor = 0;
+      while ((mv = reV.exec(vz))) {
+        var v = mv[1].replace(/\s/g, '').replace(/[\.,](\d{2})$/, '').replace(/\D/g, '');
+        if (+v > mayor && +v < 1e11) mayor = +v;
       }
+      if (mayor >= 100000) out.valor = mayor;
     }
 
     /* Pagos: SOLO de la cláusula Forma de pago ("TRES (03) PAGOS", "UN (01) UNICO PAGO") */
-    var ip = P.search(/FORMA\s+DE\s+PAGO/);
+    var ip = P.search(/FORMA\s+DE\s+PAGO\s*:/);
+    if (ip < 0) ip = P.search(/\d\s*\)\s*FORMA\s+DE\s+PAGO/);
+    if (ip < 0 && iv >= 0) ip = iv;   /* el rótulo se pierde a veces al pasar la tabla a texto: va pegado al valor */
     if (ip >= 0) {
-      var fp = P.slice(ip + 13, ip + 900), k = 0;
-      var reP = /\b([A-Z]+\s*\(\s*\d{1,2}\s*\)|\(\s*\d{1,2}\s*\)|[A-Z]+)\s+(?:UNICO\s+)?PAGOS?\b/g;
+      var fp = P.slice(ip, ip + 900), k = 0, fpf = fp.search(/PARA\s+CADA\s+PAGO/);
+      fp = fp.replace(/^.*?FORMA\s+DE\s+PAGO\s*:?/, '');
+      if (fpf > 0) fp = fp.slice(0, fpf);
+      var reP = /\b([A-Z]+\s*\(\s*\d{1,2}\s*\)|\(\s*\d{1,2}\s*\)|[A-Z]+)\s+(?:UNICO\s+|SOLO\s+)?PAGOS?\b/g;
       while (!k && (m = reP.exec(fp))) k = cantidad(m[1]);
       if (!k && /\bUNICO\s+PAGO\b|\bPAGO\s+UNICO\b/.test(fp)) k = 1;
       if (k >= 1 && k <= 24) out.pagos = k;
@@ -197,11 +214,14 @@
     if (m) out.cdp = m[1] + m[2];
 
     /* Secretaría que supervisa: "a través de la SECRETARÍA DE …, o quien haga sus veces" */
-    var is = P.search(/SUPERVISION\s+DEL\s+PRESENTE\s+CONTRATO|EFECTUARA\s+LA\s+SUPERVISION/);
-    if (is >= 0) {
-      m = /A\s+TRAVES\s+DE(?:L|\s+LA|\s+EL)?\s+(.{4,120}?)\s*(?:,|\bO\s+QUIEN|\bQUIEN\b|\bLA\s+SUPERVISION)/.exec(P.slice(is, is + 500));
-      if (m) out.secretaria = m[1].trim();
+    var reS = /A\s+TRAVES\s+DE(?:L|\s+LA|\s+EL)?\s+(.{4,140}?)\s*(?:,|\bY\s*\/\s*O\b|\bO\s+QUIEN|\bQUIEN\b|\bLA\s+SUPERVISION|\.\s)/g, ms, mejorS = '', dist = 1e9;
+    var is = P.search(/SUPERVISION\s+DEL\s+PRESENTE\s+CONTRATO|LA\s+SUPERVISION\s+DEL|\d\s*\)\s*SUPERVISION/);
+    while ((ms = reS.exec(P))) {
+      if (!/SECRETAR|ALCALD|DESPACHO/.test(ms[1])) continue;
+      var dd2 = is >= 0 ? Math.abs(ms.index - is) : 0;
+      if (dd2 < dist) { dist = dd2; mejorS = ms[1]; }
     }
+    if (mejorS) out.secretaria = mejorS.replace(/^\(?LA\)?\s*/, '').trim();
 
     out.hallo = {};
     ['contrato', 'fechaContrato', 'proceso', 'tipo', 'valor', 'pagos', 'cdp', 'objeto', 'secretaria', 'documento', 'correo']
@@ -229,8 +249,10 @@
   function secretaria(texto, lista) {
     var t = N(texto);
     if (!t) return '';
-    var exacta = opcion(t.replace(/^SECRETARIO\b/, 'SECRETARIA'), lista);
+    t = t.replace(/^SECRETARIO\s*\(A\)/, 'SECRETARIA').replace(/^SECRETARIO\b/, 'SECRETARIA');
+    var exacta = opcion(t, lista);
     if (exacta) return exacta;
+    if (/ALCALD|DESPACHO/.test(t)) { for (var j = 0; j < (lista || []).length; j++) if (N(lista[j]).indexOf('DESPACHO') >= 0) return lista[j]; }
     var l = lista || [], mejor = '', pts = 0;
     for (var i = 0; i < l.length; i++) {
       var x = N(l[i]), p = 0;
