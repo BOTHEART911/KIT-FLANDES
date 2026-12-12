@@ -156,6 +156,12 @@
     var cab = P.slice(0, Math.max(600, P.search(/ENTRE\s+LOS\s+SUSCRITOS/)));
     m = /TIPO\s+DE\s+CONTRATO\s*:?\s*(.+?)\s*(?:ENTIDAD\s+CONTRATANTE|CONTRATISTA\s*:|N[O°º]\.?\s*PROCESO|$)/.exec(cab);
     if (m) out.tipo = m[1].replace(/[\.\s]+$/, '');
+    /* a veces el resto del tipo ("DE APOYO A LA GESTIÓN") se va a otro renglón: lo completa el objeto */
+    if (out.tipo === 'PRESTACION DE SERVICIOS') {
+      var ob = P.slice(Math.max(0, P.search(/CLAUSULAS\s*:/)), Math.max(0, P.search(/CLAUSULAS\s*:/)) + 400);
+      if (/APOYO\s+A\s+LA\s+GESTION/.test(cab + ' ' + ob)) out.tipo = 'PRESTACION DE SERVICIOS DE APOYO A LA GESTION';
+      else if (/SERVICIOS\s+PROFESIONALES/.test(cab + ' ' + ob)) out.tipo = 'PRESTACION DE SERVICIOS PROFESIONALES';
+    }
 
     /* Contratista, identificación y correo (del encabezado) */
     m = /CONTRATISTA\s*:\s*(.+?)\s+(?:IDENTIFICACION|NIT|C\.?\s*C\.?)\b/.exec(P);
@@ -194,19 +200,21 @@
       if (mayor >= 100000) out.valor = mayor;
     }
 
-    /* Pagos: SOLO de la cláusula Forma de pago ("TRES (03) PAGOS", "UN (01) UNICO PAGO") */
+    /* Pagos: de la cláusula Forma de pago ("TRES (03) PAGOS", "UN (01) UNICO PAGO"). Al pasar la tabla a texto el
+       rótulo a veces queda en otro lugar: se busca también desde el Valor hasta "Para cada pago". */
+    function pagosEn(desde) {
+      if (desde < 0) return 0;
+      var fp = P.slice(desde, desde + 1200), fpf = fp.search(/PARA\s+CADA\s+PAGO/), k = 0, mp;
+      if (fpf > 0) fp = fp.slice(0, fpf);
+      fp = fp.replace(/^.*?FORMA\s+DE\s+PAGO\s*:?/, '');
+      var reP = /\b([A-Z]+\s*\(\s*\d{1,2}\s*\)|\(\s*\d{1,2}\s*\)|[A-Z]+)\s+(?:UNICO\s+|SOLO\s+)?PAGOS?\b/g;
+      while (!k && (mp = reP.exec(fp))) k = cantidad(mp[1]);
+      if (!k && /\bUNICO\s+PAGO\b|\bPAGO\s+UNICO\b/.test(fp)) k = 1;
+      return k >= 1 && k <= 24 ? k : 0;
+    }
     var ip = P.search(/FORMA\s+DE\s+PAGO\s*:/);
     if (ip < 0) ip = P.search(/\d\s*\)\s*FORMA\s+DE\s+PAGO/);
-    if (ip < 0 && iv >= 0) ip = iv;   /* el rótulo se pierde a veces al pasar la tabla a texto: va pegado al valor */
-    if (ip >= 0) {
-      var fp = P.slice(ip, ip + 900), k = 0, fpf = fp.search(/PARA\s+CADA\s+PAGO/);
-      fp = fp.replace(/^.*?FORMA\s+DE\s+PAGO\s*:?/, '');
-      if (fpf > 0) fp = fp.slice(0, fpf);
-      var reP = /\b([A-Z]+\s*\(\s*\d{1,2}\s*\)|\(\s*\d{1,2}\s*\)|[A-Z]+)\s+(?:UNICO\s+|SOLO\s+)?PAGOS?\b/g;
-      while (!k && (m = reP.exec(fp))) k = cantidad(m[1]);
-      if (!k && /\bUNICO\s+PAGO\b|\bPAGO\s+UNICO\b/.test(fp)) k = 1;
-      if (k >= 1 && k <= 24) out.pagos = k;
-    }
+    out.pagos = pagosEn(ip) || pagosEn(iv);
 
     /* CDP: "CDP No. 2026001032" */
     m = /\bC\.?\s*D\.?\s*P\.?\s*(?:N[O°º]\.?|NUMERO)?\s*:?\s*(20\d\d)\s*-?\s*(\d{6})\b/.exec(P) ||
@@ -217,7 +225,7 @@
     var reS = /A\s+TRAVES\s+DE(?:L|\s+LA|\s+EL)?\s+(.{4,140}?)\s*(?:,|\bY\s*\/\s*O\b|\bO\s+QUIEN|\bQUIEN\b|\bLA\s+SUPERVISION|\.\s)/g, ms, mejorS = '', dist = 1e9;
     var is = P.search(/SUPERVISION\s+DEL\s+PRESENTE\s+CONTRATO|LA\s+SUPERVISION\s+DEL|\d\s*\)\s*SUPERVISION/);
     while ((ms = reS.exec(P))) {
-      if (!/SECRETAR|ALCALD|DESPACHO/.test(ms[1])) continue;
+      if (!/ALCALD|DESPACHO/.test(ms[1]) && !CLAVES_SEC.some(function (c) { return ms[1].indexOf(c) >= 0; })) continue;   /* "la secretaría supervisora" no dice cuál */
       var dd2 = is >= 0 ? Math.abs(ms.index - is) : 0;
       if (dd2 < dist) { dist = dd2; mejorS = ms[1]; }
     }
