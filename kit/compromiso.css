@@ -1,0 +1,61 @@
+/* KIT-FLANDES · ACTA DE COMPROMISO (15/12/2026) · kit/compromiso.js */
+.ac-hoja--ancha { width: min(760px, 100%); }
+.ac-cuerpo { display: flex; flex-direction: column; gap: 12px; }
+.ac-pie { flex-wrap: wrap; }
+.ac-pie .kit-btn { min-height: 44px; }
+.ac-lead { margin: 0; line-height: 1.5; color: var(--k-tinta); }
+.ac-sub { margin: 4px 0 0; font: 600 15px/1.3 var(--k-fuente-titulo, inherit); color: var(--k-tinta); }
+.ac-cargando { color: var(--k-tinta-2); margin: 8px 0; }
+.ac-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 0; }
+.ac-datos div { background: var(--k-papel-2); border: 1px solid var(--k-linea); border-radius: var(--k-r-sm); padding: 8px 10px; }
+.ac-datos dt { font-size: 12px; color: var(--k-tinta-2); margin: 0 0 2px; }
+.ac-datos dd { margin: 0; font-weight: 600; color: var(--k-tinta); }
+.ac-comp { margin: 0; padding-left: 20px; display: grid; gap: 4px; line-height: 1.45; }
+.ac-prog, .ac-ev { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.ac-prog li, .ac-ev > li { border: 1px solid var(--k-linea); border-radius: var(--k-r-md); padding: 10px 12px; display: grid; gap: 4px; background: var(--k-papel); }
+.ac-prog b, .ac-ev__h b { font-size: 13px; color: var(--k-marca); }
+.ac-prog span, .ac-ev__t { margin: 0; line-height: 1.45; color: var(--k-tinta); white-space: pre-wrap; }
+.ac-ev__h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ac-ev__l { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.ac-ev__l li { display: flex; align-items: center; gap: 4px; }
+.ac-link, .ac-quitar { background: none; border: 0; color: var(--k-marca); font: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px; text-align: left; }
+.ac-link:hover { text-decoration: underline; }
+.ac-quitar { color: var(--k-malo); }
+.ac-subir { justify-self: start; min-height: 44px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.ac-ocupado { opacity: .55; pointer-events: none; }
+.ac-acepto { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--k-linea); border-radius: var(--k-r-md); background: var(--k-papel-2); cursor: pointer; line-height: 1.45; }
+.ac-acepto input { width: 22px; height: 22px; margin: 0; flex: 0 0 auto; accent-color: var(--k-marca); }
+.ac-nota { margin: 0; display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 1.45; color: var(--k-tinta-2); }
+.ac-nota--aviso { color: var(--k-aviso); background: var(--k-aviso-fondo); border-radius: var(--k-r-sm); padding: 10px 12px; }
+.ac-nota--malo { color: var(--k-malo); background: var(--k-malo-fondo); border-radius: var(--k-r-sm); padding: 10px 12px; }
+.ac-pas { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .02em; padding: 3px 10px; border-radius: var(--k-r-pill); white-space: nowrap; }
+.ac-pas--ok { color: var(--k-ok); background: var(--k-ok-fondo); }
+.ac-pas--aviso { color: var(--k-aviso); background: var(--k-aviso-fondo); }
+.ac-pas--malo { color: var(--k-malo); background: var(--k-malo-fondo); }
+.ac-cab { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; color: var(--k-tinta-2); }
+.ac-verpdf { justify-self: start; align-self: flex-start; min-height: 44px; }
+.ac-verif { display: grid; gap: 8px; border-top: 1px solid var(--k-linea); padding-top: 12px; }
+.ac-verif textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 10px; border: 1px solid var(--k-linea); border-radius: var(--k-r-sm); background: var(--k-papel); color: var(--k-tinta); }
+.ac-verif__b { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+.ac-verif__b .kit-btn { min-height: 44px; }
+/* tarjeta corta en los detalles de las oficinas */
+.ac-hueco:empty { display: none; }
+.ac-of { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin: 8px 0; border: 1px solid var(--k-linea); border-radius: var(--k-r-md); background: var(--k-papel); color: var(--k-marca); }
+.ac-of__t { flex: 1 1 180px; display: grid; color: var(--k-tinta); }
+.ac-of__t small { color: var(--k-tinta-2); }
+.ac-of__b { min-height: 44px; }
+/* mi acta (CONTRATISTA) */
+.ac-mia { display: grid; gap: 10px; margin: 12px 0; }
+.ac-mia__t { display: flex; gap: 10px; align-items: center; color: var(--k-marca); flex-wrap: wrap; }
+.ac-mia__t > div { flex: 1 1 180px; display: grid; color: var(--k-tinta); }
+.ac-mia__t small { color: var(--k-tinta-2); }
+.ac-mia__b { display: flex; gap: 10px; flex-wrap: wrap; }
+.ac-mia__b .kit-btn { min-height: 44px; }
+/* listado ADMIN */
+.ac-cuentas { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ac-tabla { overflow: auto; border: 1px solid var(--k-linea); border-radius: var(--k-r-md); }
+.ac-tabla table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ac-tabla th, .ac-tabla td { padding: 8px 10px; border-bottom: 1px solid var(--k-linea); text-align: left; vertical-align: middle; }
+.ac-tabla th { font-size: 12px; color: var(--k-tinta-2); font-weight: 600; background: var(--k-papel-2); position: sticky; top: 0; }
+.ac-tabla td small { display: block; color: var(--k-tinta-2); }
+@media (prefers-reduced-motion: reduce) { .ac-capa .kit-capa__hoja { transition: none; } }
