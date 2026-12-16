@@ -208,7 +208,7 @@
     base = base || document;
     guirnaldaEn(base.querySelector('.kit-banner'));
     gorroEnPerfil(base.querySelector('.kit-banner__dcha'));
-    var logos = base.querySelectorAll('.kit-sesion__logo, .kit-bienvenida img');
+    var logos = base.querySelectorAll('.kit-sesion__logo, .kit-bien__escudo img');
     for (var i = 0; i < logos.length; i++) gorroEnLogo(logos[i]);
   }
   function desadornar() {
