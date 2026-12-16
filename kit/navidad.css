@@ -197,16 +197,56 @@
 .kit-musica__b small { font: 700 10px/1 var(--k-fuente); }
 .kit-musica__play { background: #fff; color: var(--k-marca); }
 .kit-musica__play:hover { background: #e8f0eb; }
-.kit-musica__t { grid-column: 1 / 4; grid-row: 3; padding: 0 4px; font-variant-numeric: tabular-nums; white-space: nowrap; color: #e8f0eb; }
+.kit-musica__t { grid-column: 1 / -1; grid-row: 3; padding: 0 4px; font-variant-numeric: tabular-nums; white-space: nowrap; color: #e8f0eb; }
 .kit-musica__barra { grid-column: 1 / -1; grid-row: 2; width: 100%; height: 18px; margin: 0; accent-color: #fde68a; }
 .kit-musica__cred { grid-column: 1 / -1; grid-row: 4; font: 500 11px/1.3 var(--k-fuente); color: #d7e5dd; }
 .kit-musica__cred:empty { display: none; }
 
-.kit-musica__saludo {
-  grid-column: 4 / -1; grid-row: 3; justify-self: end;
-  min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; cursor: pointer;
-  display: inline-flex; align-items: center; gap: 6px;
-  background: rgba(255,255,255,.14); color: #fff; font: 600 13px/1 var(--k-fuente);
+
+/* ── cuenta regresiva al año nuevo, en el centro libre del banner ── */
+.kit-navidad-cuenta {
+  position: absolute; top: 50%; left: 0;
+  transform: translateY(-50%);
+  margin-top: calc(env(safe-area-inset-top, 0px) / 2);
+  pointer-events: none; white-space: nowrap;
+  color: #fff; font: 600 14px/1 var(--k-fuente);
+  padding: 7px 14px; border-radius: 999px;
+  background: rgba(0, 0, 0, .14);
 }
-.kit-musica__saludo[hidden] { display: none; }
-.kit-musica__saludo:hover, .kit-musica__saludo:focus-visible { background: rgba(255,255,255,.24); }
+.kit-navidad-cuenta[hidden] { display: none; }
+.kn-cta__txt { position: relative; z-index: 1; font-variant-numeric: tabular-nums; }
+.kn-cta__et { color: #e8f0eb; font-weight: 500; margin-right: 4px; }
+.kit-navidad-cuenta b { font: 700 16px/1 var(--k-fuente-titulo); color: #fde68a; }
+.kit-navidad-cuenta b i { font-style: normal; display: inline-block; }
+.kit-navidad-cuenta small { font-size: 11px; color: #e8f0eb; margin: 0 4px 0 1px; }
+.kit-navidad-cuenta--final b i { animation: kn-salta .9s cubic-bezier(.2,.8,.2,1) infinite; }
+@keyframes kn-salta { 0% { transform: scale(1.35); } 60%, 100% { transform: scale(1); } }
+.kn-cta__feliz { font-size: 17px !important; letter-spacing: .2px; }
+@media (max-width: 699px) {
+  .kit-navidad-cuenta { padding: 6px 10px; font-size: 12px; }
+  .kit-navidad-cuenta b { font-size: 14px; }
+}
+/* fuegos artificiales: un anillo de chispas (puntos de box-shadow) que se abre y se apaga */
+.kn-fuego {
+  position: absolute; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%;
+  color: #fde68a; background: currentColor; opacity: 0;
+  box-shadow:
+    0 -14px currentColor, 10px -10px currentColor, 14px 0 currentColor, 10px 10px currentColor,
+    0 14px currentColor, -10px 10px currentColor, -14px 0 currentColor, -10px -10px currentColor;
+  animation: kn-fuego 3.6s ease-out infinite;
+}
+.kn-fuego--1 { left: -18px; animation-delay: 0s; }
+.kn-fuego--2 { right: 18%; left: auto; top: -4px; color: #fca5a5; animation-delay: 1.2s; }
+.kn-fuego--3 { left: 30%; top: -6px; color: #86efac; animation-delay: 2.4s; }
+@keyframes kn-fuego {
+  0% { transform: scale(.2); opacity: 0; }
+  8% { opacity: 1; }
+  45% { transform: scale(1.25); opacity: 0; }
+  100% { transform: scale(1.25); opacity: 0; }
+}
+.kit-navidad-cuenta--feliz .kn-fuego { animation-duration: 2.2s; }
+.kit-navidad-cuenta--feliz { background: rgba(0, 0, 0, .2); }
+@media (prefers-reduced-motion: reduce) {
+  .kn-fuego, .kit-navidad-cuenta--final b i { animation: none; display: none; }
+}
+.kit-navidad--quieto .kn-fuego { display: none; }

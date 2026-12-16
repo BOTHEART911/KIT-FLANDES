@@ -135,10 +135,6 @@
     if (mus.audio && cambia !== mus.url) { mus.audio.pause(); mus.audio = null; }
     mus.url = cambia;
     mus.credito = String((c && c.credito) || '').trim().slice(0, 140);
-    /* 15/12 · el saludo de voz: solo en las apps que diga saludoApps (por defecto CONTRATISTA) */
-    var su = String((c && c.saludo) || '').trim();
-    var apps = String((c && c.saludoApps) || 'CONTRATISTA').toUpperCase().split(/[\s,;]+/);
-    mus.saludo = (/^https:\/\//.test(su) && apps.indexOf(String(K.app || '').toUpperCase()) >= 0) ? su : '';
     if (puesto) musicaPintar();
   }
   var capa = null, trineo = null, reloj = 0, marco = null, puesto = false, obs = null;
@@ -296,7 +292,7 @@
     var a = agarre; agarre = null;
     var p = { x: a.p.x + e.clientX - a.x0, y: a.p.y + e.clientY - a.y0 };
     trineo.style.transform = '';
-    if (!a.movio) { estrellas(p.x + SW / 2, p.y + SH / 2); voltereta(p, !a.izq); saludoDelDia(); return; }
+    if (!a.movio) { estrellas(p.x + SW / 2, p.y + SH / 2); voltereta(p, !a.izq); return; }
     var h = a.h, u = h[h.length - 1], o = h[0], dt = Math.max(16, u.t - o.t);
     lanzar(p, (u.x - o.x) / dt, (u.y - o.y) / dt);
     estrellas(p.x + SW / 2, p.y + SH / 2);
@@ -337,15 +333,92 @@
     g.className = 'kit-navidad-gorro kit-navidad-gorro--perfil'; g.setAttribute('aria-hidden', 'true'); g.innerHTML = SVG_GORRO;
     dcha.appendChild(g);
   }
+  /* ══════════════ CUENTA REGRESIVA AL AÑO NUEVO (15/12) ══════════════
+     En el banner, en el espacio libre entre el título y los botones:
+     «2027 en 16 d 02 h 14 m 33 s» con destellos de fuegos artificiales
+     detrás. A medianoche pasa a «¡Feliz 2027!» hasta el fin de la
+     temporada. Un reloj de 1 s que solo cambia textos y se detiene con la
+     pantalla oculta. Si no cabe (título largo en el celular), se esconde. */
+  var cta = { caja: null, reloj: 0, ultimo: '' };
+  function dos(n) { return (n < 10 ? '0' : '') + n; }
+  function objetivo() {
+    var h = new Date();
+    return h.getMonth() === 11 ? new Date(h.getFullYear() + 1, 0, 1) : null;   /* en enero ya llegó */
+  }
+  function anioNuevoEn(barra) {
+    if (!barra || barra.querySelector(':scope > .kit-navidad-cuenta')) return;
+    var c = document.createElement('div');
+    c.className = 'kit-navidad-cuenta';
+    c.setAttribute('role', 'timer');
+    c.innerHTML =
+      '<span class="kn-fuego kn-fuego--1" aria-hidden="true"></span><span class="kn-fuego kn-fuego--2" aria-hidden="true"></span><span class="kn-fuego kn-fuego--3" aria-hidden="true"></span>' +
+      '<span class="kn-cta__txt"></span>';
+    barra.appendChild(c);
+    cta.caja = c;
+    cuentaTic(true);
+    clearInterval(cta.reloj);
+    cta.reloj = setInterval(function () { if (!document.hidden) cuentaTic(false); }, 1000);
+    if (raiz.ResizeObserver) { try { new ResizeObserver(function () { cuentaLugar(); }).observe(barra); } catch (e) {} }
+    var t = barra.querySelector('.kit-banner__titulo');
+    if (t && raiz.MutationObserver) new MutationObserver(function () { cuentaLugar(); }).observe(t, { childList: true, characterData: true, subtree: true });
+  }
+  function cuentaTic(forzar) {
+    var c = cta.caja; if (!c || !c.isConnected) return;
+    var meta = objetivo(), compacto = (raiz.innerWidth || 1000) < 700, html, txt;
+    if (!meta) {
+      var anio = new Date().getFullYear();
+      html = '<b class="kn-cta__feliz">¡Feliz ' + anio + '!</b>';
+      txt = '¡Feliz ' + anio + '!';
+      c.classList.add('kit-navidad-cuenta--feliz');
+    } else {
+      var r = Math.max(0, Math.floor((meta - new Date()) / 1000));
+      var d = Math.floor(r / 86400), h = Math.floor(r % 86400 / 3600), m = Math.floor(r % 3600 / 60), sg = r % 60;
+      var ultimos = r <= 10;
+      c.classList.toggle('kit-navidad-cuenta--final', ultimos);
+      if (compacto) {
+        html = '<span class="kn-cta__et">' + meta.getFullYear() + '</span> <b>' + (d ? d + 'd ' : '') + dos(h) + ':' + dos(m) + ':<i>' + dos(sg) + '</i></b>';
+      } else {
+        html = '<span class="kn-cta__et">' + meta.getFullYear() + ' en</span> ' +
+          (d ? '<b>' + d + '</b><small>d</small> ' : '') + '<b>' + dos(h) + '</b><small>h</small> <b>' + dos(m) + '</b><small>m</small> <b><i>' + dos(sg) + '</i></b><small>s</small>';
+      }
+      var pl = function (n, a, b) { return n + ' ' + (n === 1 ? a : b); };
+      txt = 'Faltan ' + pl(d, 'día', 'días') + ', ' + pl(h, 'hora', 'horas') + ' y ' + pl(m, 'minuto', 'minutos') + ' para el ' + meta.getFullYear();
+    }
+    var cuerpo = c.querySelector('.kn-cta__txt');
+    if (cuerpo.innerHTML !== html) cuerpo.innerHTML = html;
+    if (txt !== cta.ultimo) { c.setAttribute('aria-label', txt); cta.ultimo = txt; }
+    if (forzar) cuentaLugar();
+  }
+  /* se ubica en el centro del espacio libre; si no cabe, se esconde */
+  function cuentaLugar() {
+    var c = cta.caja; if (!c || !c.isConnected) return;
+    var b = c.parentNode, t = b.querySelector('.kit-banner__titulo'), dch = b.querySelector('.kit-banner__dcha');
+    var rb = b.getBoundingClientRect();
+    var izq = rb.left + 12, der = rb.right - 12;
+    if (t) {
+      var rg = document.createRange(); rg.selectNodeContents(t);
+      var rt = rg.getBoundingClientRect(); izq = Math.max(izq, (rt.width ? rt.right : t.getBoundingClientRect().left));
+    }
+    if (dch) der = Math.min(der, dch.getBoundingClientRect().left);
+    c.style.visibility = 'hidden'; c.hidden = false;
+    var w = c.offsetWidth;
+    var libre = der - izq;
+    if (libre < w + 24) { c.hidden = true; return; }
+    c.style.left = Math.round((izq + der) / 2 - rb.left - w / 2) + 'px';
+    c.style.visibility = '';
+  }
+
   function adornar(base) {
     base = base || document;
     guirnaldaEn(base.querySelector('.kit-banner'));
+    anioNuevoEn(base === document ? base.querySelector('.kit-banner') : null);
     gorroEnPerfil(base.querySelector('.kit-banner__dcha'));
     var logos = base.querySelectorAll('.kit-sesion__logo, .kit-bien__escudo img');
     for (var i = 0; i < logos.length; i++) gorroEnLogo(logos[i]);
   }
   function desadornar() {
-    var n = document.querySelectorAll('.kit-navidad-guirnalda, .kit-navidad-gorro');
+    clearInterval(cta.reloj); cta.caja = null;
+    var n = document.querySelectorAll('.kit-navidad-guirnalda, .kit-navidad-gorro, .kit-navidad-cuenta');
     for (var i = 0; i < n.length; i++) n[i].parentNode.removeChild(n[i]);
     var c = document.querySelectorAll('.kit-navidad-gorro-caja');
     for (var j = 0; j < c.length; j++) { var p = c[j].parentNode; while (c[j].firstChild) p.insertBefore(c[j].firstChild, c[j]); p.removeChild(c[j]); }
@@ -358,7 +431,7 @@
      cambiar de vista y, en el celular, con la pantalla bloqueada (Media
      Session). Una pastilla en la esquina izquierda: no tapa al asistente. */
   var MUS_K = 'flandes.navidad.musica.t';
-  var mus = { url: '', credito: '', audio: null, caja: null, abierta: false, reloj: 0, saludo: '', voz: null };
+  var mus = { url: '', credito: '', audio: null, caja: null, abierta: false, reloj: 0 };
   var SVG_NOTA = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="16" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
   function ico(n, t) { return K.icono ? K.icono(n, t || 18) : ''; }
   function hms(x) { x = Math.max(0, Math.floor(x || 0)); var h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60), sg = x % 60; return (h ? h + ':' + ('0' + m).slice(-2) : m) + ':' + ('0' + sg).slice(-2); }
@@ -381,7 +454,6 @@
         '  <button type="button" class="kit-musica__b kit-musica__atras" aria-label="Atrasar 30 segundos">' + ico('atras', 16) + '<small>30</small></button>' +
         '  <button type="button" class="kit-musica__b kit-musica__adelante" aria-label="Adelantar 30 segundos"><small>30</small>' + ico('adelante', 16) + '</button>' +
         '  <span class="kit-musica__t" aria-live="off">0:00</span>' +
-        '  <button type="button" class="kit-musica__saludo" hidden>' + ico('microfono', 15) + ' Saludo</button>' +
         '  <button type="button" class="kit-musica__b kit-musica__repetir" aria-label="Volver a empezar">' + ico('girar', 16) + '</button>' +
         '  <button type="button" class="kit-musica__b kit-musica__cerrar" aria-label="Detener y cerrar">' + ico('cerrar', 16) + '</button>' +
         '  <input type="range" class="kit-musica__barra" min="0" max="1000" value="0" aria-label="Avance de la música">' +
@@ -394,11 +466,9 @@
       q('.kit-musica__adelante').addEventListener('click', function () { var a = musicaAudio(); a.currentTime = Math.min((a.duration || 1e9) - 1, a.currentTime + 30); });
       q('.kit-musica__repetir').addEventListener('click', function () { var a = musicaAudio(); a.currentTime = 0; a.play()['catch'](function () {}); });
       q('.kit-musica__cerrar').addEventListener('click', function () { if (mus.audio) mus.audio.pause(); musicaAbrir(false); });
-      q('.kit-musica__saludo').addEventListener('click', function () { saludoSonar(); });
       q('.kit-musica__barra').addEventListener('input', function (e) { var a = musicaAudio(); if (a.duration) a.currentTime = a.duration * e.target.value / 1000; });
     }
     mus.caja.querySelector('.kit-musica__cred').textContent = mus.credito || '';
-    mus.caja.querySelector('.kit-musica__saludo').hidden = !mus.saludo;
     if (!mus.caja.parentNode && document.body) document.body.appendChild(mus.caja);
     document.documentElement.classList.add('kit-musica-on');
   }
@@ -443,29 +513,6 @@
     mus.caja.querySelector('.kit-musica__abrir').hidden = si;
     mus.caja.classList.toggle('kit-musica--abierta', si);
     if (si) { var a = musicaAudio(); a.play()['catch'](function () {}); musicaEstado(); }
-  }
-
-  /* el saludo: suena con un toque (Santa, una vez al día por teléfono, o el
-     botón Saludo del panel). Si la música suena, baja mientras habla. */
-  var SAL_K = 'flandes.navidad.saludo.dia';
-  function hoyTxt() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
-  function saludoSonar() {
-    if (!mus.saludo) return false;
-    if (!mus.voz) {
-      mus.voz = new Audio(); mus.voz.preload = 'none'; mus.voz.src = mus.saludo;
-      var subir = function () { if (mus.audio) mus.audio.volume = 1; };
-      mus.voz.addEventListener('ended', subir); mus.voz.addEventListener('pause', subir);
-    }
-    if (mus.audio && !mus.audio.paused) mus.audio.volume = 0.2;
-    mus.voz.currentTime = 0;
-    mus.voz.play()['catch'](function () {});
-    return true;
-  }
-  function saludoDelDia() {
-    if (!mus.saludo) return;
-    var h = hoyTxt();
-    try { if (localStorage.getItem(SAL_K) === h) return; localStorage.setItem(SAL_K, h); } catch (e) {}
-    saludoSonar();
   }
 
   function poner() {
