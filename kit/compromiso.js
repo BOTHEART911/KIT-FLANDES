@@ -91,11 +91,61 @@
     return out;
   }
 
+  /**
+   * 16/12 · ¿Escribió en futuro lo que aún no hace? [{n, t}] (texto de cada obligación) + ref (aaaa-mm-dd)
+   * -> { conProg: nº de obligaciones con algo programado, pasado: [{n, x, d}] frases en pasado con fecha
+   *      que aún no llega }. La usan la firma del acta (CONTRATISTA) y la revisión (SUPERVISIÓN, CONTRATACIÓN).
+   */
+  function revisarTiempos(obl, ref) {
+    var P = proyeccion(), out = { conProg: 0, pasado: [], medido: !!P };
+    if (!P || !ref) return out;
+    (obl || []).forEach(function (o) {
+      var t = String(o.t || '').normalize('NFC');
+      if (!t.trim()) return;
+      try {
+        var A = P(t, ref);
+        if (A.hayProy) out.conProg++;
+        (A.avisos || []).forEach(function (a) { if (a.tipo === 'pasadoFuturo') out.pasado.push({ n: o.n, x: a.x, d: a.d }); });
+      } catch (e) { /* sin medir esa */ }
+    });
+    return out;
+  }
+  function listaPasado(pas) {
+    return '<ul class="ac-pasado">' + pas.map(function (p) {
+      return '<li><b>Obligación ' + K.esc(String(p.n)) + ':</b> escribiste en pasado algo del <b>' + K.esc(p.x) + '</b>, que todavía no llega.</li>'; }).join('') + '</ul>';
+  }
+
+  /** 16/12 · La firma no sigue: le dice qué corregir (lo que no ha hecho va en futuro). */
+  function frenar(acta, ctx, prog, rev) {
+    var fin = acta.finPeriodo ? K.fecha(acta.finPeriodo) : 'el fin de tu periodo';
+    var html =
+      '<p class="ac-lead">Vas a reportar tu cuenta <b>' + K.esc(String(ctx.informe || '')) + (ctx.total ? ' de ' + ctx.total : '') + '</b> antes de que termine su periodo (' + K.esc(fin) + '). ' +
+      'Lo que ya hiciste va en <b>pasado</b>; lo de los días que aún no trabajas va en <b>futuro</b>, como programado.</p>' +
+      (!prog.length ? '<p class="ac-nota ac-nota--malo">' + K.icono('aviso', 16) + ' <span>No escribiste nada <b>programado</b>. Todo está como si ya lo hubieras hecho, pero aún te faltan días.</span></p>' : '') +
+      (rev.pasado.length ? '<p class="ac-nota ac-nota--malo">' + K.icono('aviso', 16) + ' <span>Hay actividades en pasado con fechas que todavía no llegan:</span></p>' + listaPasado(rev.pasado) : '') +
+      '<h3 class="ac-sub">Cómo corregirlo</h3>' +
+      '<p class="ac-ej">Del [fecha] al [fecha] <b>se tiene programado</b> [qué vas a hacer, cuántos y para quién].</p>' +
+      '<p class="ac-nota"><span>Toca <b>Editar mi cuenta</b>, escribe así lo de los días que faltan y vuelve a tocar <b>Reportar</b>. Tu supervisor(a) verifica después lo programado con las evidencias.</span></p>';
+    var c = capa('Antes de firmar el acta', html, {
+      pie: '<button type="button" class="kit-btn kit-btn--marca ac-no">' + K.icono('lapiz', 18) + ' Editar mi cuenta</button>'
+    });
+    return new Promise(function (res) {
+      var listo = false;
+      function fin(v) { if (listo) return; listo = true; res(v); c.cerrar(); }
+      c.pie.querySelector('.ac-no').addEventListener('click', function () { fin(null); });
+      c.nodo.querySelector('.kit-capa__x').addEventListener('click', function () { fin(null); });
+      c.nodo.querySelector('.kit-capa__velo').addEventListener('click', function () { fin(null); });
+    });
+  }
+
   /* ══════════════ CONTRATISTA · firmar dentro de Reportar ══════════════ */
   function firmar(acta, ctx) {
     ctx = ctx || {};
     var prog = programadas(acta.obl, acta.ref);
     var tipo = acta.tipo === 'ultima' ? 'última' : 'penúltima';
+    /* 16/12 · sin nada programado, o con algo en pasado que aún no pasa, no se firma: se corrige primero */
+    var rev = revisarTiempos(acta.obl, acta.ref);
+    if (rev.medido && (!prog.length || rev.pasado.length)) return frenar(acta, ctx, prog, rev);
     var lista = prog.length
       ? '<ol class="ac-prog">' + prog.map(function (p) {
           return '<li><b>Obligación ' + p.n + '</b><span>' + K.esc(p.t) + '</span></li>'; }).join('') + '</ol>'
@@ -389,7 +439,7 @@
   }
 
   K.piezas.compromiso = {
-    firmar: firmar, programadas: programadas, tarjetaMia: tarjetaMia, cumplir: cumplir,
+    firmar: firmar, programadas: programadas, revisarTiempos: revisarTiempos, listaPasado: listaPasado, tarjetaMia: tarjetaMia, cumplir: cumplir,
     tarjeta: tarjeta, detalle: detalle, indice: indice, listado: listado, ver: ver,
     _olvidar: function () { IDX = null; IDX_P = null; }
   };
