@@ -83,7 +83,15 @@
       if (P) {
         try {
           var A = P(t, ref);
-          (A.frases || []).forEach(function (fr) { if (fr.tipo === 'proy') { var s = t.slice(fr.i, fr.f).trim(); if (s) frases.push(s); } });
+          /* 16/12 · frases programadas seguidas (o separadas por un trozo corto, como «m. a 8:00 p. m.») se toman
+             del texto original de corrido, para que el acta diga exactamente lo que escribió */
+          var tramos = [];
+          (A.frases || []).forEach(function (fr) {
+            if (fr.tipo !== 'proy') return;
+            var u = tramos[tramos.length - 1];
+            if (u && fr.i - u.f <= 25) u.f = fr.f; else tramos.push({ i: fr.i, f: fr.f });
+          });
+          tramos.forEach(function (x) { var s = t.slice(x.i, x.f).trim(); if (s) frases.push(s); });
         } catch (e) { frases = []; }
       }
       if (frases.length) out.push({ n: o.n, o: o.o, t: frases.join('. ').replace(/\.\./g, '.') });
