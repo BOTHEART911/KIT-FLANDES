@@ -151,7 +151,10 @@
           return '<li><b>Obligación ' + p.n + '</b><span>' + K.esc(p.t) + '</span></li>'; }).join('') + '</ol>'
       : '<p class="ac-nota ac-nota--aviso">' + K.icono('aviso', 16) + ' <span>No encontramos frases de lo que tienes <b>programado</b>. Si aún te faltan días por trabajar, cancela, edita tu cuenta y escribe lo de esos días así: «Del [fecha] al [fecha] se tiene programado…».</span></p>';
     var html =
-      (acta.adicion
+      (acta.misma
+        ? '<p class="ac-lead">Vas a reportar la corrección de tu cuenta <b>' + K.esc(String(ctx.informe || '')) + (ctx.total ? ' de ' + ctx.total : '') + '</b>. ' +
+          'Tu acta de compromiso (mismo código) se actualiza con lo programado de esta versión y tu supervisor(a) le da el visto bueno al aprobarla.</p>'
+        : acta.adicion
         ? '<p class="ac-lead">Vas a reportar tu cuenta <b>' + K.esc(String(ctx.informe || '')) + (ctx.total ? ' de ' + ctx.total : '') + '</b> (' + tipo + ') antes de que termine su periodo. ' +
           'Ya firmaste el acta de compromiso con tu cuenta <b>' + K.esc(String(acta.de || '')) + '</b>: lo programado de esta cuenta <b>se suma a la misma acta</b> (adición, mismo código) y tu supervisor(a) le da el visto bueno al aprobar esta cuenta.</p>'
         : '<p class="ac-lead">Vas a reportar tu cuenta <b>' + K.esc(String(ctx.informe || '')) + (ctx.total ? ' de ' + ctx.total : '') + '</b> (' + tipo + ') antes de que termine su periodo. ' +
@@ -169,11 +172,11 @@
       '<li>Avisar de inmediato a tu supervisor(a) si algo te impide cumplir.</li>' +
       '<li>Si no cumples, tu supervisor(a) deja constancia y la Alcaldía puede adelantar las acciones que correspondan.</li>' +
       '</ul>' +
-      '<h3 class="ac-sub">' + (acta.adicion ? 'Lo programado que se suma al acta' : 'Lo programado que va en el acta') + '</h3>' + lista +
-      '<label class="ac-acepto"><input type="checkbox"> <span>' + (acta.adicion ? 'Confirmo la adición: me comprometo también con lo programado de esta cuenta.</span></label>' : 'Leí el acta y me comprometo a cumplirla. Mi firma registrada va en el acta y mi supervisor(a) le da el visto bueno al aprobar la cuenta.</span></label>');
-    var c = capa(acta.adicion ? 'Adición al acta de compromiso' : 'Acta de compromiso de ejecución', html, {
+      '<h3 class="ac-sub">' + (acta.misma ? 'Lo programado que queda en el acta' : acta.adicion ? 'Lo programado que se suma al acta' : 'Lo programado que va en el acta') + '</h3>' + lista +
+      '<label class="ac-acepto"><input type="checkbox"> <span>' + (acta.misma ? 'Confirmo: me comprometo con lo programado de esta versión de mi cuenta.</span></label>' : acta.adicion ? 'Confirmo la adición: me comprometo también con lo programado de esta cuenta.</span></label>' : 'Leí el acta y me comprometo a cumplirla. Mi firma registrada va en el acta y mi supervisor(a) le da el visto bueno al aprobar la cuenta.</span></label>');
+    var c = capa(acta.misma ? 'Actualizar el acta de compromiso' : acta.adicion ? 'Adición al acta de compromiso' : 'Acta de compromiso de ejecución', html, {
       pie: '<button type="button" class="kit-btn kit-btn--plano ac-no">Cancelar</button>' +
-           '<button type="button" class="kit-btn kit-btn--marca ac-si" disabled>' + K.icono('lapiz', 18) + (acta.adicion ? ' Confirmar adición y reportar' : ' Firmar y reportar') + '</button>'
+           '<button type="button" class="kit-btn kit-btn--marca ac-si" disabled>' + K.icono('lapiz', 18) + (acta.misma ? ' Actualizar acta y reportar' : acta.adicion ? ' Confirmar adición y reportar' : ' Firmar y reportar') + '</button>'
     });
     var si = c.pie.querySelector('.ac-si'), caja = c.cuerpo.querySelector('.ac-acepto input');
     caja.addEventListener('change', function () { si.disabled = !caja.checked; });

@@ -13,4 +13,4 @@
 
    Formato: año.mes.día.consecutivo del día.
    ============================================================ */
-var APP_VERSION = "2026.12.16.2";
+var APP_VERSION = "2026.12.16.3";
