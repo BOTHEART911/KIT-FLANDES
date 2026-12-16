@@ -127,6 +127,15 @@
 
   /* ── estado ── */
   var R = regla(leerCfg());
+  /* la música: solo una dirección https al MP3, y su crédito si la licencia lo pide */
+  function musicaUrl(c) {
+    var u = String((c && c.musica) || '').trim();
+    var cambia = /^https:\/\//.test(u) ? u : '';
+    if (mus.audio && cambia !== mus.url) { mus.audio.pause(); mus.audio = null; }
+    mus.url = cambia;
+    mus.credito = String((c && c.credito) || '').trim().slice(0, 140);
+    if (puesto) musicaPintar();
+  }
   var capa = null, trineo = null, reloj = 0, marco = null, puesto = false, obs = null;
 
   function toca() { return R.activa && enTemporada(R) && !apagadoPorMi(R); }
@@ -218,6 +227,97 @@
     for (var j = 0; j < c.length; j++) { var p = c[j].parentNode; while (c[j].firstChild) p.insertBefore(c[j].firstChild, c[j]); p.removeChild(c[j]); }
   }
 
+  /* ══════════════ MÚSICA DE LA TEMPORADA (15/12) ══════════════
+     Solo sonido: un <audio> con el MP3 que ADMIN pone en NAVIDAD.musica
+     (licencia verificada). Nada se descarga hasta que la persona toca play
+     (preload none). Recuerda por dónde iba en el teléfono, sigue sonando al
+     cambiar de vista y, en el celular, con la pantalla bloqueada (Media
+     Session). Una pastilla en la esquina izquierda: no tapa al asistente. */
+  var MUS_K = 'flandes.navidad.musica.t';
+  var mus = { url: '', credito: '', audio: null, caja: null, abierta: false, reloj: 0 };
+  var SVG_NOTA = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="16" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+  function ico(n, t) { return K.icono ? K.icono(n, t || 18) : ''; }
+  function hms(x) { x = Math.max(0, Math.floor(x || 0)); var h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60), sg = x % 60; return (h ? h + ':' + ('0' + m).slice(-2) : m) + ':' + ('0' + sg).slice(-2); }
+
+  function musicaPintar() {
+    var quiere = puesto && !!mus.url;
+    if (!quiere) {
+      if (mus.audio) mus.audio.pause();
+      if (mus.caja && mus.caja.parentNode) mus.caja.parentNode.removeChild(mus.caja);
+      document.documentElement.classList.remove('kit-musica-on');
+      return;
+    }
+    if (!mus.caja) {
+      mus.caja = document.createElement('div');
+      mus.caja.className = 'kit-musica';
+      mus.caja.innerHTML =
+        '<button type="button" class="kit-musica__abrir" aria-label="Música de diciembre">' + SVG_NOTA + '</button>' +
+        '<div class="kit-musica__panel" role="group" aria-label="Música de diciembre" hidden>' +
+        '  <button type="button" class="kit-musica__b kit-musica__play" aria-label="Pausar"></button>' +
+        '  <button type="button" class="kit-musica__b kit-musica__atras" aria-label="Atrasar 30 segundos">' + ico('atras', 16) + '<small>30</small></button>' +
+        '  <button type="button" class="kit-musica__b kit-musica__adelante" aria-label="Adelantar 30 segundos"><small>30</small>' + ico('adelante', 16) + '</button>' +
+        '  <span class="kit-musica__t" aria-live="off">0:00</span>' +
+        '  <button type="button" class="kit-musica__b kit-musica__repetir" aria-label="Volver a empezar">' + ico('girar', 16) + '</button>' +
+        '  <button type="button" class="kit-musica__b kit-musica__cerrar" aria-label="Detener y cerrar">' + ico('cerrar', 16) + '</button>' +
+        '  <input type="range" class="kit-musica__barra" min="0" max="1000" value="0" aria-label="Avance de la música">' +
+        '  <span class="kit-musica__cred"></span>' +
+        '</div>';
+      var q = function (c) { return mus.caja.querySelector(c); };
+      q('.kit-musica__abrir').addEventListener('click', function () { musicaAbrir(true); });
+      q('.kit-musica__play').addEventListener('click', function () { var a = musicaAudio(); if (a.paused) a.play()['catch'](function () {}); else a.pause(); });
+      q('.kit-musica__atras').addEventListener('click', function () { var a = musicaAudio(); a.currentTime = Math.max(0, a.currentTime - 30); });
+      q('.kit-musica__adelante').addEventListener('click', function () { var a = musicaAudio(); a.currentTime = Math.min((a.duration || 1e9) - 1, a.currentTime + 30); });
+      q('.kit-musica__repetir').addEventListener('click', function () { var a = musicaAudio(); a.currentTime = 0; a.play()['catch'](function () {}); });
+      q('.kit-musica__cerrar').addEventListener('click', function () { if (mus.audio) mus.audio.pause(); musicaAbrir(false); });
+      q('.kit-musica__barra').addEventListener('input', function (e) { var a = musicaAudio(); if (a.duration) a.currentTime = a.duration * e.target.value / 1000; });
+    }
+    mus.caja.querySelector('.kit-musica__cred').textContent = mus.credito || '';
+    if (!mus.caja.parentNode && document.body) document.body.appendChild(mus.caja);
+    document.documentElement.classList.add('kit-musica-on');
+  }
+  function musicaAudio() {
+    if (mus.audio) return mus.audio;
+    var a = mus.audio = new Audio();
+    a.preload = 'none'; a.loop = true; a.src = mus.url;
+    var t0 = 0; try { t0 = Number(localStorage.getItem(MUS_K)) || 0; } catch (e) {}
+    a.addEventListener('loadedmetadata', function () { if (t0 && t0 < a.duration - 5) a.currentTime = t0; });
+    a.addEventListener('play', musicaEstado); a.addEventListener('pause', musicaEstado);
+    a.addEventListener('timeupdate', function () {
+      if (!mus.caja) return;
+      var ahora = Date.now();
+      if (ahora - mus.reloj < 900) return;   /* la barra y el reloj, una vez por segundo */
+      mus.reloj = ahora;
+      mus.caja.querySelector('.kit-musica__t').textContent = hms(a.currentTime) + (a.duration ? ' / ' + hms(a.duration) : '');
+      if (a.duration) mus.caja.querySelector('.kit-musica__barra').value = Math.round(a.currentTime / a.duration * 1000);
+      try { localStorage.setItem(MUS_K, String(Math.floor(a.currentTime))); } catch (e) {}
+    });
+    if ('mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({ title: 'Música de diciembre', artist: mus.credito || 'Alcaldía de Flandes' });
+        navigator.mediaSession.setActionHandler('play', function () { a.play(); });
+        navigator.mediaSession.setActionHandler('pause', function () { a.pause(); });
+        navigator.mediaSession.setActionHandler('seekbackward', function () { a.currentTime = Math.max(0, a.currentTime - 30); });
+        navigator.mediaSession.setActionHandler('seekforward', function () { a.currentTime = a.currentTime + 30; });
+      } catch (e) {}
+    }
+    return a;
+  }
+  function musicaEstado() {
+    if (!mus.caja || !mus.audio) return;
+    var p = mus.caja.querySelector('.kit-musica__play'), on = !mus.audio.paused;
+    p.innerHTML = ico(on ? 'pausa' : 'play', 18);
+    p.setAttribute('aria-label', on ? 'Pausar' : 'Seguir sonando');
+    mus.caja.classList.toggle('kit-musica--suena', on);
+  }
+  function musicaAbrir(si) {
+    if (!mus.caja) return;
+    mus.abierta = si;
+    mus.caja.querySelector('.kit-musica__panel').hidden = !si;
+    mus.caja.querySelector('.kit-musica__abrir').hidden = si;
+    mus.caja.classList.toggle('kit-musica--abierta', si);
+    if (si) { var a = musicaAudio(); a.play()['catch'](function () {}); musicaEstado(); }
+  }
+
   function poner() {
     if (puesto || !document.body) return;
     puesto = true;
@@ -233,6 +333,7 @@
     });
     obs.observe(document.body, { childList: true });
     programar(8000);
+    musicaPintar();
   }
   function quitar() {
     if (!puesto) return;
@@ -243,6 +344,7 @@
     capa = trineo = null;
     desadornar();
     document.documentElement.classList.remove('kit-navidad', 'kit-navidad--pausa');
+    musicaPintar();
   }
   function revisar() { if (toca()) poner(); else quitar(); }
 
@@ -257,6 +359,7 @@
     if (typeof c === 'string') { try { c = JSON.parse(c); } catch (e) { return; } }
     try { localStorage.setItem(CFG_K, JSON.stringify(c)); } catch (e) {}
     R = regla(c);
+    musicaUrl(c);
     revisar();
     K.disparar && K.disparar('kit:navidad', { temporada: enTemporada(R) && R.activa, encendido: puesto });
   }
@@ -292,6 +395,7 @@
     _enTemporada: enTemporada, _regla: regla
   };
 
+  musicaUrl(leerCfg());   /* lo recordado: la pastilla sale desde el primer instante */
   if (typeof document !== 'undefined' && !raiz.__NAVIDAD_MAQUETA) {
     if (K.listo) K.listo(revisar); else document.addEventListener('DOMContentLoaded', revisar);
   }
