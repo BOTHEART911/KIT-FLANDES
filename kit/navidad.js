@@ -14,9 +14,10 @@
    Cuánto cuesta
      Cero viajes: la config ya viaja en el arranque de cada app y aquí se
      recuerda en el teléfono para pintar desde el primer instante.
-     Cero trabajo por cuadro en JS: la nieve, el trineo y las luces son
-     animaciones CSS de transform y opacity (compositor). El JS solo
-     programa cada cuánto cruza el trineo.
+     Cero trabajo por cuadro en JS: la nieve y las luces son animaciones
+     CSS, y cada vuelo de Santa es una animación de Web Animations con sus
+     cuadros ya calculados (transform, compositor). El JS solo programa cada
+     cuánto cruza (6 s al abrir y luego cada 45-75 s) y atiende el dedo.
 
    Uso
      Se enciende solo al cargar el kit (K.listo). Las apps no llaman nada.
@@ -164,24 +165,143 @@
     html += '<div class="kit-navidad-trineo">' + SVG_TRINEO + '</div>';
     c.innerHTML = html;
     trineo = c.querySelector('.kit-navidad-trineo');
-    trineo.style.setProperty('--desde', (ancho + 20) + 'px');
-    trineo.style.setProperty('--d', (ancho < 600 ? 9 : 13) + 's');
-    trineo.addEventListener('animationend', function (e) {
-      if (e.target === trineo) trineo.classList.remove('kit-navidad-trineo--vuela');
-    });
+    trineo.addEventListener('pointerdown', agarrar);
     return c;
+  }
+
+  /* ══════════════ EL VUELO DE SANTA (15/12, segunda versión) ══════════════
+     Cruza TODA la pantalla en una curva distinta cada vez, por cualquier
+     lado y a cualquier altura. Cada vuelo es una animación de Web Animations
+     con sus cuadros ya calculados (corre en el compositor: cero trabajo por
+     cuadro en JS). Con el dedo: un toque = voltereta, estrellas y sale hacia
+     el otro lado; arrastrar = te sigue, y al soltar sale disparado hacia
+     donde lo lanzaron. */
+  var SW = 196, SH = 72, vuelo = null, agarre = null;
+  function lienzo() { return { w: (capa && capa.clientWidth) || raiz.innerWidth, h: (capa && capa.clientHeight) || raiz.innerHeight }; }
+  function dondeEsta() {
+    try { var m = new DOMMatrixReadOnly(getComputedStyle(trineo).transform); return { x: m.m41, y: m.m42 }; }
+    catch (e) { return { x: -SW * 2, y: 0 }; }
+  }
+  function cuadro(x, y, ang, izq) {
+    return 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) rotate(' + ang.toFixed(1) + 'deg) scaleX(' + (izq ? 1 : -1) + ')';
+  }
+  /* puntos: [{x,y}] ya calculados; la figura mira hacia donde va */
+  /* mira hacia un solo lado en todo el vuelo: voltear a la mitad lo aplastaría */
+  function recorrer(puntos, dur, alFinal) {
+    if (vuelo) { vuelo.onfinish = null; vuelo.cancel(); }
+    var kf = [], n = puntos.length, izq = puntos[n - 1].x < puntos[0].x;
+    for (var i = 0; i < n; i++) {
+      var a = puntos[Math.max(0, i - 1)], b = puntos[Math.min(n - 1, i + 1)];
+      var dx = b.x - a.x, dy = b.y - a.y;
+      var ang = Math.max(-18, Math.min(18, Math.atan2(dy, Math.abs(dx) || 1) * 57.3));
+      kf.push({ transform: cuadro(puntos[i].x, puntos[i].y, izq ? -ang : ang, izq) });
+    }
+    trineo.classList.add('kit-navidad-trineo--vuela');
+    vuelo = trineo.animate(kf, { duration: dur, easing: 'linear', fill: 'forwards' });
+    vuelo.onfinish = function () { vuelo = null; trineo.classList.remove('kit-navidad-trineo--vuela'); if (alFinal) alFinal(); };
+  }
+  function curva(x0, y0, x1, y1, amp, ondas, fase) {
+    var p = [], n = 32;
+    for (var i = 0; i <= n; i++) {
+      var t = i / n;
+      p.push({ x: x0 + (x1 - x0) * t, y: y0 + (y1 - y0) * t + Math.sin((t * ondas + fase) * Math.PI * 2) * amp * Math.sin(t * Math.PI) });
+    }
+    return p;
+  }
+  function velocidad() { return lienzo().w < 600 ? 0.085 : 0.12; }   /* px por ms */
+  function pasar() {
+    if (!trineo || document.hidden || quieto() || agarre) return;
+    var L = lienzo(), deDerecha = Math.random() < 0.5;
+    var arriba = 70, abajo = Math.max(arriba + 40, L.h - SH - 90);
+    var y0 = aleatorio(arriba, abajo), y1 = aleatorio(arriba, abajo);
+    var x0 = deDerecha ? L.w + 30 : -SW - 30, x1 = deDerecha ? -SW - 30 : L.w + 30;
+    var dur = Math.abs(x1 - x0) / velocidad();
+    recorrer(curva(x0, y0, x1, y1, aleatorio(25, 80), aleatorio(0.8, 2.2), Math.random()), dur);
+  }
+
+  function estrellas(x, y) {
+    if (!capa) return;
+    var f = document.createDocumentFragment();
+    for (var i = 0; i < 10; i++) {
+      var e = document.createElement('span');
+      var a = Math.PI * 2 * i / 10 + Math.random() * 0.5, r = aleatorio(40, 90);
+      e.className = 'kit-navidad-chispa';
+      e.style.cssText = 'left:' + x + 'px;top:' + y + 'px;--cx:' + Math.round(Math.cos(a) * r) + 'px;--cy:' + Math.round(Math.sin(a) * r) + 'px';
+      f.appendChild(e);
+    }
+    var t = document.createElement('span');
+    t.className = 'kit-navidad-saludo';
+    t.textContent = '¡Feliz Navidad!';
+    var L = lienzo();
+    t.style.cssText = 'left:' + Math.max(80, Math.min(L.w - 80, x)) + 'px;top:' + Math.max(70, y - 30) + 'px';
+    f.appendChild(t);
+    capa.appendChild(f);
+    setTimeout(function () {
+      var q = capa && capa.querySelectorAll('.kit-navidad-chispa, .kit-navidad-saludo');
+      if (q) for (var j = 0; j < q.length; j++) q[j].parentNode.removeChild(q[j]);
+    }, 1600);
+  }
+  /* un toque: voltereta en el sitio y se va hacia el otro lado, subiendo */
+  function voltereta(p, haciaIzq) {
+    var L = lienzo(), pts = [], R = 46, n = 20, i;
+    for (i = 0; i <= n; i++) {
+      var a = Math.PI / 2 + (haciaIzq ? 1 : -1) * Math.PI * 2 * i / n;
+      pts.push({ x: p.x + Math.cos(a) * R * (haciaIzq ? 1 : -1), y: p.y - R + Math.sin(a) * R });
+    }
+    var fin = { x: haciaIzq ? -SW - 40 : L.w + 40, y: Math.max(40, p.y - aleatorio(80, 220)) };
+    var tramo = curva(p.x, p.y, fin.x, fin.y, 30, 1, 0).slice(1);
+    var largo = Math.abs(fin.x - p.x);
+    recorrer(pts.concat(tramo), 900 + largo / (velocidad() * 1.6));
+  }
+  /* soltar tras arrastrar: sale disparado hacia donde lo lanzaron */
+  function lanzar(p, vx, vy) {
+    var L = lienzo(), v = Math.sqrt(vx * vx + vy * vy);
+    if (v < 0.15) { vx = p.x > L.w / 2 ? 1 : -1; vy = -0.25; v = Math.sqrt(vx * vx + vy * vy); }
+    var lejos = Math.max(L.w, L.h) + SW * 2;
+    var fin = { x: p.x + vx / v * lejos, y: p.y + vy / v * lejos };
+    var rapidez = Math.max(velocidad() * 2.5, Math.min(v, 2.2));
+    recorrer(curva(p.x, p.y, fin.x, fin.y, 18, 1, 0), lejos / rapidez);
+  }
+  function agarrar(e) {
+    if (!trineo.classList.contains('kit-navidad-trineo--vuela')) return;
+    e.preventDefault();
+    var p = dondeEsta();
+    var izq = true;
+    try { izq = new DOMMatrixReadOnly(getComputedStyle(trineo).transform).a > 0; } catch (x) {}
+    if (vuelo) { vuelo.onfinish = null; vuelo.cancel(); vuelo = null; }
+    trineo.style.transform = cuadro(p.x, p.y, 0, izq);
+    agarre = { id: e.pointerId, x0: e.clientX, y0: e.clientY, p: p, izq: izq, movio: false, h: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] };
+    try { trineo.setPointerCapture(e.pointerId); } catch (x) {}
+    trineo.addEventListener('pointermove', mover);
+    trineo.addEventListener('pointerup', soltar);
+    trineo.addEventListener('pointercancel', soltar);
+  }
+  function mover(e) {
+    if (!agarre || e.pointerId !== agarre.id) return;
+    var dx = e.clientX - agarre.x0, dy = e.clientY - agarre.y0;
+    if (Math.abs(dx) + Math.abs(dy) > 8) agarre.movio = true;
+    var h = agarre.h; h.push({ x: e.clientX, y: e.clientY, t: e.timeStamp }); if (h.length > 6) h.shift();
+    if (h.length > 1) { var dd = h[h.length - 1].x - h[h.length - 2].x; if (Math.abs(dd) > 1) agarre.izq = dd < 0; }
+    trineo.style.transform = cuadro(agarre.p.x + dx, agarre.p.y + dy, 0, agarre.izq);
+  }
+  function soltar(e) {
+    if (!agarre || e.pointerId !== agarre.id) return;
+    trineo.removeEventListener('pointermove', mover);
+    trineo.removeEventListener('pointerup', soltar);
+    trineo.removeEventListener('pointercancel', soltar);
+    var a = agarre; agarre = null;
+    var p = { x: a.p.x + e.clientX - a.x0, y: a.p.y + e.clientY - a.y0 };
+    trineo.style.transform = '';
+    if (!a.movio) { estrellas(p.x + SW / 2, p.y + SH / 2); voltereta(p, !a.izq); return; }
+    var h = a.h, u = h[h.length - 1], o = h[0], dt = Math.max(16, u.t - o.t);
+    lanzar(p, (u.x - o.x) / dt, (u.y - o.y) / dt);
+    estrellas(p.x + SW / 2, p.y + SH / 2);
   }
 
   function programar(ms) {
     clearTimeout(reloj);
     if (!capa || document.hidden || quieto()) return;
-    reloj = setTimeout(function () { pasar(); programar(aleatorio(80000, 140000)); }, ms);
-  }
-  function pasar() {
-    if (!trineo || document.hidden || quieto()) return;
-    trineo.classList.remove('kit-navidad-trineo--vuela');
-    void trineo.offsetWidth;   /* reinicia la animación: un solo cálculo, cada minuto y medio */
-    trineo.classList.add('kit-navidad-trineo--vuela');
+    reloj = setTimeout(function () { pasar(); programar(aleatorio(45000, 75000)); }, ms);
   }
 
   function guirnaldaEn(barra) {
@@ -332,7 +452,7 @@
       pend = raiz.requestAnimationFrame(function () { pend = 0; adornar(); });
     });
     obs.observe(document.body, { childList: true });
-    programar(8000);
+    programar(6000);
     musicaPintar();
   }
   function quitar() {
@@ -350,7 +470,7 @@
 
   document.addEventListener('visibilitychange', function () {
     document.documentElement.classList.toggle('kit-navidad--pausa', document.hidden);
-    if (document.hidden) clearTimeout(reloj); else programar(aleatorio(15000, 40000));
+    if (document.hidden) clearTimeout(reloj); else programar(aleatorio(8000, 20000));
   });
 
   function configurar(config) {
@@ -380,11 +500,8 @@
     if (o.barra) guirnaldaEn(o.barra);
     if (o.perfil) gorroEnPerfil(o.perfil);
     if (o.logo) { var g = document.createElement('span'); g.className = 'kit-navidad-gorro'; g.innerHTML = SVG_GORRO; o.logo.appendChild(g); }
-    var tr = trineo;
-    return {
-      pasar: function () { tr.classList.remove('kit-navidad-trineo--vuela'); void tr.offsetWidth; tr.classList.add('kit-navidad-trineo--vuela'); },
-      capa: c
-    };
+    capa = c;
+    return { pasar: pasar, capa: c };
   }
 
   K.piezas.navidad = {

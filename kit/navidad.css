@@ -66,24 +66,37 @@
   100% { transform: translate3d(var(--x, 50%), var(--alto, 860px), 0); opacity: 0; }
 }
 
-/* ── Santa con su trineo: cruza de derecha a izquierda bajo la barra ── */
+/* ── Santa con su trineo: vuela por toda la pantalla (el recorrido lo
+      calcula navidad.js con Web Animations) y se deja agarrar ── */
 .kit-navidad-trineo {
-  position: absolute; left: 0;
-  top: calc(var(--k-banner-alto, 58px) + 18px);
+  position: absolute; left: 0; top: 0;
   width: 196px; height: 72px;
   opacity: 0;
-  will-change: transform, opacity;
+  transform: translate3d(-400px, -400px, 0);
+  will-change: transform;
+  touch-action: none;
+  -webkit-user-select: none; user-select: none;
 }
-.kit-navidad-trineo svg { display: block; width: 100%; height: 100%; }
-.kit-navidad-trineo--vuela { animation: kit-navidad-vuela var(--d, 12s) linear 1 both; }
-@keyframes kit-navidad-vuela {
-  0%   { transform: translate3d(var(--desde, 110vw), 22px, 0) rotate(-3deg); opacity: 0; }
-  6%   { opacity: 1; }
-  30%  { transform: translate3d(calc(var(--desde, 110vw) * .66), 6px, 0) rotate(-2deg); }
-  60%  { transform: translate3d(calc(var(--desde, 110vw) * .34), 14px, 0) rotate(-4deg); }
-  94%  { opacity: 1; }
-  100% { transform: translate3d(-220px, -4px, 0) rotate(-3deg); opacity: 0; }
+.kit-navidad-trineo svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+.kit-navidad-trineo--vuela { opacity: 1; pointer-events: auto; cursor: grab; }
+.kit-navidad-trineo--vuela:active { cursor: grabbing; }
+/* el toque: estrellitas y el saludo */
+.kit-navidad-chispa {
+  position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px;
+  background: #fcd34d;
+  clip-path: polygon(50% 0, 61% 38%, 100% 50%, 61% 62%, 50% 100%, 39% 62%, 0 50%, 39% 38%);
+  animation: kit-navidad-chispa 1.1s cubic-bezier(.2,.8,.2,1) forwards;
 }
+@keyframes kit-navidad-chispa { from { transform: translate(0,0) scale(1.2); opacity: 1; } to { transform: translate(var(--cx), var(--cy)) scale(.3) rotate(120deg); opacity: 0; } }
+.kit-navidad-saludo {
+  position: absolute; transform: translateX(-50%);
+  padding: 6px 12px; border-radius: 999px;
+  background: #fff; color: #b91c1c;
+  font: 700 14px/1 var(--k-fuente-titulo, sans-serif); white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(15,31,22,.18);
+  animation: kit-navidad-saludo 1.5s ease-out forwards;
+}
+@keyframes kit-navidad-saludo { 0% { opacity: 0; transform: translate(-50%, 6px); } 15%, 70% { opacity: 1; transform: translate(-50%, -6px); } 100% { opacity: 0; transform: translate(-50%, -22px); } }
 /* el trote de los renos y el brillo de la estela: dentro del SVG */
 .kit-navidad-trineo .kn-reno { transform-box: fill-box; transform-origin: 50% 100%; animation: kit-navidad-trote .5s ease-in-out infinite alternate; }
 .kit-navidad-trineo .kn-reno--2 { animation-delay: .25s; }
