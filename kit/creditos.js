@@ -53,6 +53,9 @@
    */
   function configurar(c) {
     if (!c) return;
+    /* 15/12 · la misma config pública trae la llave NAVIDAD: el Modo Navidad
+       se entera aquí, sin que las 7 apps cambien su arranque */
+    if (K.piezas.navidad) { try { K.piezas.navidad.configurar(c); } catch (e) {} }
     cache = {
       autor: c.MARCA_AUTOR || POR_DEFECTO.autor,
       frase: c.MARCA_AUTOR_FRASE || POR_DEFECTO.frase

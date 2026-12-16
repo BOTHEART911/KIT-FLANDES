@@ -83,6 +83,14 @@ Reglas:
   solo `transform` y `opacity`, y se detiene con `prefers-reduced-motion`.
   No se pone en listas, formularios ni barras con menús.
 - Todo respeta `prefers-reduced-motion`.
+- **Modo Navidad** (`kit/navidad.js`, 15/12/2026, aprobado por Oscar): nieve
+  suave, Santa con su trineo (figura propia) cada 80–140 s, gorrito en el
+  escudo y en la foto del perfil, guirnalda bajo la barra. Se enciende solo
+  cada año con la llave pública NAVIDAD de CONFIG (por defecto 01/12–06/01;
+  ADMIN › Configuración › Temporada). Cero viajes, solo transform/opacity,
+  pausa con la pantalla oculta; con «reducir movimiento» quedan solo el
+  gorrito y la guirnalda. Cada persona lo apaga en su teléfono desde el menú
+  del perfil (vale por esa temporada).
 
 ## 7. Patrones de pantalla
 

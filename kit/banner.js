@@ -105,6 +105,18 @@
       bt.addEventListener('click', function () { cerrarMenu(); K.alternarTema(); pintarTema(); });
       var peligro = m.querySelector('.kit-banner__mi--peligro');
       m.insertBefore(bt, peligro || null);
+      /* 15/12 · MODO NAVIDAD (kit/navidad.js): la persona lo apaga o lo
+         enciende en su teléfono. La fila solo existe en temporada. */
+      var bn = K.nodo('<button type="button" class="kit-banner__mi kit-banner__mi--navidad" role="switch" hidden>' +
+        '<span class="kit-banner__mi-txt"><b>Modo Navidad</b><small></small></span><span class="kit-banner__sw" aria-hidden="true"></span></button>');
+      bn.addEventListener('click', function () {
+        if (!K.piezas.navidad) return;
+        var on = K.piezas.navidad.alternar();
+        pintarNavidad();
+        K.aviso(on ? 'Modo Navidad encendido.' : 'Modo Navidad apagado en este teléfono hasta el próximo diciembre.', 'info', 3000);
+      });
+      m.insertBefore(bn, peligro || null);
+      pintarNavidad();
     }
     if (cfg.nombre) {
       var cab = K.nodo('<div class="kit-banner__quien"><b>' + K.esc(cfg.nombre) + '</b>' +
@@ -185,6 +197,17 @@
     if (mi) mi.innerHTML = K.icono(oscuro ? 'sol' : 'luna', 15) + ' ' + (oscuro ? 'Modo claro' : 'Modo oscuro');
   }
 
+  function pintarNavidad() {
+    var b = barra && barra.querySelector('.kit-banner__mi--navidad');
+    if (!b) return;
+    var N = K.piezas.navidad;
+    b.hidden = !(N && N.temporada());
+    if (b.hidden) return;
+    var on = N.encendido();
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+    b.querySelector('small').textContent = on ? 'Encendido en este teléfono' : 'Apagado en este teléfono';
+  }
+
   function vista(titulo) {
     /* 29/09 · cambiar de vista corta lo de fondo de la vista anterior (kit.js,
        K.vista). Cuenta el primer tramo del hash: una subruta o repintar la
@@ -217,4 +240,5 @@
 
   /* El tema puede cambiarlo otra pieza; el icono se mantiene al día. */
   K.cuando('kit:tema', pintarTema);
+  K.cuando('kit:navidad', pintarNavidad);   /* 15/12 · llegó la config o cambió el interruptor */
 }());
