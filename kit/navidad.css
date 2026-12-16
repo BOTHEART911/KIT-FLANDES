@@ -197,8 +197,16 @@
 .kit-musica__b small { font: 700 10px/1 var(--k-fuente); }
 .kit-musica__play { background: #fff; color: var(--k-marca); }
 .kit-musica__play:hover { background: #e8f0eb; }
-.kit-musica__t { grid-column: 1 / -1; grid-row: 3; padding: 0 4px; font-variant-numeric: tabular-nums; white-space: nowrap; color: #e8f0eb; }
+.kit-musica__t { grid-column: 1 / 4; grid-row: 3; padding: 0 4px; font-variant-numeric: tabular-nums; white-space: nowrap; color: #e8f0eb; }
 .kit-musica__barra { grid-column: 1 / -1; grid-row: 2; width: 100%; height: 18px; margin: 0; accent-color: #fde68a; }
 .kit-musica__cred { grid-column: 1 / -1; grid-row: 4; font: 500 11px/1.3 var(--k-fuente); color: #d7e5dd; }
 .kit-musica__cred:empty { display: none; }
 
+.kit-musica__saludo {
+  grid-column: 4 / -1; grid-row: 3; justify-self: end;
+  min-height: 44px; padding: 0 12px; border: 0; border-radius: 999px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(255,255,255,.14); color: #fff; font: 600 13px/1 var(--k-fuente);
+}
+.kit-musica__saludo[hidden] { display: none; }
+.kit-musica__saludo:hover, .kit-musica__saludo:focus-visible { background: rgba(255,255,255,.24); }

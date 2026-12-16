@@ -135,6 +135,10 @@
     if (mus.audio && cambia !== mus.url) { mus.audio.pause(); mus.audio = null; }
     mus.url = cambia;
     mus.credito = String((c && c.credito) || '').trim().slice(0, 140);
+    /* 15/12 · el saludo de voz: solo en las apps que diga saludoApps (por defecto CONTRATISTA) */
+    var su = String((c && c.saludo) || '').trim();
+    var apps = String((c && c.saludoApps) || 'CONTRATISTA').toUpperCase().split(/[\s,;]+/);
+    mus.saludo = (/^https:\/\//.test(su) && apps.indexOf(String(K.app || '').toUpperCase()) >= 0) ? su : '';
     if (puesto) musicaPintar();
   }
   var capa = null, trineo = null, reloj = 0, marco = null, puesto = false, obs = null;
@@ -292,7 +296,7 @@
     var a = agarre; agarre = null;
     var p = { x: a.p.x + e.clientX - a.x0, y: a.p.y + e.clientY - a.y0 };
     trineo.style.transform = '';
-    if (!a.movio) { estrellas(p.x + SW / 2, p.y + SH / 2); voltereta(p, !a.izq); return; }
+    if (!a.movio) { estrellas(p.x + SW / 2, p.y + SH / 2); voltereta(p, !a.izq); saludoDelDia(); return; }
     var h = a.h, u = h[h.length - 1], o = h[0], dt = Math.max(16, u.t - o.t);
     lanzar(p, (u.x - o.x) / dt, (u.y - o.y) / dt);
     estrellas(p.x + SW / 2, p.y + SH / 2);
@@ -354,7 +358,7 @@
      cambiar de vista y, en el celular, con la pantalla bloqueada (Media
      Session). Una pastilla en la esquina izquierda: no tapa al asistente. */
   var MUS_K = 'flandes.navidad.musica.t';
-  var mus = { url: '', credito: '', audio: null, caja: null, abierta: false, reloj: 0 };
+  var mus = { url: '', credito: '', audio: null, caja: null, abierta: false, reloj: 0, saludo: '', voz: null };
   var SVG_NOTA = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="16" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
   function ico(n, t) { return K.icono ? K.icono(n, t || 18) : ''; }
   function hms(x) { x = Math.max(0, Math.floor(x || 0)); var h = Math.floor(x / 3600), m = Math.floor(x % 3600 / 60), sg = x % 60; return (h ? h + ':' + ('0' + m).slice(-2) : m) + ':' + ('0' + sg).slice(-2); }
@@ -377,6 +381,7 @@
         '  <button type="button" class="kit-musica__b kit-musica__atras" aria-label="Atrasar 30 segundos">' + ico('atras', 16) + '<small>30</small></button>' +
         '  <button type="button" class="kit-musica__b kit-musica__adelante" aria-label="Adelantar 30 segundos"><small>30</small>' + ico('adelante', 16) + '</button>' +
         '  <span class="kit-musica__t" aria-live="off">0:00</span>' +
+        '  <button type="button" class="kit-musica__saludo" hidden>' + ico('microfono', 15) + ' Saludo</button>' +
         '  <button type="button" class="kit-musica__b kit-musica__repetir" aria-label="Volver a empezar">' + ico('girar', 16) + '</button>' +
         '  <button type="button" class="kit-musica__b kit-musica__cerrar" aria-label="Detener y cerrar">' + ico('cerrar', 16) + '</button>' +
         '  <input type="range" class="kit-musica__barra" min="0" max="1000" value="0" aria-label="Avance de la música">' +
@@ -389,9 +394,11 @@
       q('.kit-musica__adelante').addEventListener('click', function () { var a = musicaAudio(); a.currentTime = Math.min((a.duration || 1e9) - 1, a.currentTime + 30); });
       q('.kit-musica__repetir').addEventListener('click', function () { var a = musicaAudio(); a.currentTime = 0; a.play()['catch'](function () {}); });
       q('.kit-musica__cerrar').addEventListener('click', function () { if (mus.audio) mus.audio.pause(); musicaAbrir(false); });
+      q('.kit-musica__saludo').addEventListener('click', function () { saludoSonar(); });
       q('.kit-musica__barra').addEventListener('input', function (e) { var a = musicaAudio(); if (a.duration) a.currentTime = a.duration * e.target.value / 1000; });
     }
     mus.caja.querySelector('.kit-musica__cred').textContent = mus.credito || '';
+    mus.caja.querySelector('.kit-musica__saludo').hidden = !mus.saludo;
     if (!mus.caja.parentNode && document.body) document.body.appendChild(mus.caja);
     document.documentElement.classList.add('kit-musica-on');
   }
@@ -436,6 +443,29 @@
     mus.caja.querySelector('.kit-musica__abrir').hidden = si;
     mus.caja.classList.toggle('kit-musica--abierta', si);
     if (si) { var a = musicaAudio(); a.play()['catch'](function () {}); musicaEstado(); }
+  }
+
+  /* el saludo: suena con un toque (Santa, una vez al día por teléfono, o el
+     botón Saludo del panel). Si la música suena, baja mientras habla. */
+  var SAL_K = 'flandes.navidad.saludo.dia';
+  function hoyTxt() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  function saludoSonar() {
+    if (!mus.saludo) return false;
+    if (!mus.voz) {
+      mus.voz = new Audio(); mus.voz.preload = 'none'; mus.voz.src = mus.saludo;
+      var subir = function () { if (mus.audio) mus.audio.volume = 1; };
+      mus.voz.addEventListener('ended', subir); mus.voz.addEventListener('pause', subir);
+    }
+    if (mus.audio && !mus.audio.paused) mus.audio.volume = 0.2;
+    mus.voz.currentTime = 0;
+    mus.voz.play()['catch'](function () {});
+    return true;
+  }
+  function saludoDelDia() {
+    if (!mus.saludo) return;
+    var h = hoyTxt();
+    try { if (localStorage.getItem(SAL_K) === h) return; localStorage.setItem(SAL_K, h); } catch (e) {}
+    saludoSonar();
   }
 
   function poner() {
