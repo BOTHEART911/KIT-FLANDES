@@ -1,0 +1,50 @@
+/* ============================================================
+   KIT-FLANDES · franja de documentos de una novedad (17/12/2026) · kit/novedades-ui.js
+   Variables del kit; sin franjas laterales ni degradados (DESIGN.md).
+   ============================================================ */
+.nv { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; padding: 14px; }
+.nv__cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.nv__t { margin: 0; font-family: var(--k-fuente-titulo); font-weight: 600; font-size: 1.02rem; color: var(--k-tinta); }
+.nv__modo { display: inline-flex; border: 1px solid var(--k-linea); border-radius: var(--k-r-pill); padding: 3px; background: var(--k-papel-2); }
+.nv__modo button { min-height: 40px; border: 0; background: none; border-radius: var(--k-r-pill); padding: 0 14px; font: 500 .86rem var(--k-fuente);
+  color: var(--k-tinta-2); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.nv__modo button[aria-checked="true"] { background: var(--k-marca); color: #fff; }
+.nv__modo button:focus-visible { outline: 2px solid var(--k-marca); outline-offset: 2px; }
+.nv__ayuda { margin: 0; color: var(--k-tinta-2); font-size: .88rem; line-height: 1.45; }
+.nv__ya { display: flex; flex-direction: column; gap: 4px; }
+.nv__ya:empty { display: none; }
+.nv__ya-t { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--k-ok); font-weight: 600; font-size: .88rem; }
+.nv__ya-l { margin: 0; padding-left: 22px; font-size: .88rem; }
+.nv__ya-l a { color: var(--k-marca); }
+.nv__zona { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 14px; border: 1.5px dashed rgba(var(--k-marca-rgb), .35);
+  border-radius: var(--k-r-md); background: rgba(var(--k-marca-rgb), .04); cursor: pointer; transition: background .18s cubic-bezier(.2,.8,.2,1), border-color .18s; }
+.nv__zona:hover, .nv__zona:focus-visible, .nv__zona--sobre { border-color: var(--k-marca); background: rgba(var(--k-marca-rgb), .09); outline: none; }
+.nv__zona.kit-ocupado { opacity: .7; pointer-events: none; }
+.nv__zona-ico { color: var(--k-marca); display: inline-flex; flex: 0 0 auto; }
+.nv__zona-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.nv__zona-txt b { font-weight: 600; color: var(--k-tinta); overflow-wrap: anywhere; }
+.nv__zona-txt small { color: var(--k-tinta-2); font-size: .82rem; }
+.nv__lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.nv__lista:empty { display: none; }
+.nv__pieza { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border: 1px solid var(--k-linea); border-radius: var(--k-r-md); background: var(--k-papel); }
+.nv__pieza--mal { border-color: var(--k-malo); background: var(--k-malo-fondo); }
+.nv__mini { width: 56px; height: auto; aspect-ratio: 96 / 124; flex: 0 0 56px; border-radius: 6px; border: 1px solid var(--k-linea); background: #fff; }
+.nv__pieza-txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.nv__pieza-tipo select { width: 100%; min-height: 40px; border: 1px solid var(--k-linea); border-radius: var(--k-r-sm); background: var(--k-papel);
+  color: var(--k-tinta); font: 500 .86rem var(--k-fuente); padding: 0 8px; }
+.nv__pags { font-size: .8rem; color: var(--k-tinta-2); font-variant-numeric: tabular-nums; }
+.nv__nota { font-size: .8rem; color: var(--k-tinta-2); line-height: 1.35; }
+.nv__pieza--mal .nv__nota { color: var(--k-malo); }
+.nv__casilla { display: flex; flex-direction: column; gap: 4px; }
+.nv__quitar { align-self: flex-start; min-height: 40px; }
+.nv__estado:empty { display: none; }
+.nv__msj { margin: 0; display: flex; align-items: flex-start; gap: 6px; font-size: .88rem; line-height: 1.4; padding: 8px 10px; border-radius: var(--k-r-sm); }
+.nv__msj--ok { color: var(--k-ok); background: var(--k-ok-fondo); }
+.nv__msj--aviso { color: var(--k-aviso); background: var(--k-aviso-fondo); }
+.nv__msj--malo { color: var(--k-malo); background: var(--k-malo-fondo); }
+.nv__msj--leyendo { color: var(--k-tinta-2); background: var(--k-papel-2); }
+.nv__oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .nv__zona { transition: none; } }
+
+/* 17/12 · en oscuro el verde de texto sube a #4ade80 (el --k-ok del kit es para fondo claro) */
+:root[data-tema="oscuro"] .nv__ya-t, :root[data-tema="oscuro"] .nv__msj--ok { color: #4ade80; }

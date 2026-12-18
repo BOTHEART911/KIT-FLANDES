@@ -13,4 +13,4 @@
 
    Formato: año.mes.día.consecutivo del día.
    ============================================================ */
-var APP_VERSION = "2026.12.16.5";
+var APP_VERSION = "2026.12.17.1";
