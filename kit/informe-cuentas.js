@@ -1142,6 +1142,17 @@
           if (pl) R.b[3] = { k: 3, e: 'verde', d: 'Programado: «' + t0.slice(pl.i, pl.f) + '».', r: [[pl.i, pl.f]], como: 'proyectado' };
           else b3.ayuda = 'Di qué vas a hacer y qué quedará: «se tiene programado elaborar el informe de cierre».';
         }
+        /* 21/12 · «Cuántos» en lo programado POR DEMANDA (Oss, caso LUZ ELENA 010): no se obliga a adivinar
+           «3 oficios». Vale comprometerse con la TOTALIDAD de lo que llegue («se atenderá el 100 % de las
+           peticiones que se radiquen») o con un MÍNIMO («al menos 2 conceptos»): ambos se verifican al cierre.
+           «La cantidad no se puede determinar» no es un compromiso y sigue en rojo, con la ayuda de cómo escribirlo. */
+        if (R.b[1].e !== 'verde' && A.hayProy) {
+          var DEM = /\b(el|al)\s+(100|cien)\s*(%|por\s*ciento)\s+de\s+(l[oa]s\s+)?[a-z]{4,}|\b(la\s+totalidad|todas?\s+l[oa]s|tod[oa]s\s+aquell[oa]s)\s+(de\s+l[oa]s\s+)?([a-z]+\s+){1,7}?(que\s+(se\s+)?(presenten|radiquen|alleguen|asignen|lleguen|requieran|soliciten|deleguen|reciban|remitan|surjan|notifiquen|sean\s+(asignad|requerid|delegad|radicad|solicitad|remitid|notificad)[oa]s))/;
+          var Lb = bajo(t), dem = null;
+          A.frases.forEach(function (z) { if (dem || z.tipo !== 'proy') return; var mm = DEM.exec(Lb.slice(z.i, z.f)); if (mm) dem = { i: z.i + mm.index, f: z.i + mm.index + mm[0].length }; });
+          if (dem) R.b[1] = { k: 1, e: 'verde', d: 'Programado por demanda: «' + t0.slice(dem.i, dem.f) + '». Al cierre se verifica con lo atendido.', r: [[dem.i, dem.f]], como: 'demanda' };
+          else if (R.b[1].e === 'rojo') R.b[1].ayuda = 'Si lo programado depende de lo que llegue, no tienes que adivinar: escribe «se atenderá el 100 % de las peticiones que se radiquen» o el mínimo al que te comprometes («al menos 2 conceptos»).';
+        }
         if (A.hayProy && !A.hayHecho && R.b[5].e !== 'verde') R.b[5] = { k: 5, e: 'gris', d: 'Lo que tienes programado se soporta cuando lo hagas: ahora no se juzga.', r: [], como: 'proyectado' };
         if (R.b[4].e === 'rojo' && A.hayProy) R.b[4].ayuda = 'Escribe los días: «Del 18 al 24 de diciembre se tiene programado…».';
       }
@@ -1159,7 +1170,7 @@
       return R;
     }
 
-    return { version: 'E2026.12.10', st: st, proyeccion: proyeccion, proyectaAlgo: proyectaAlgo, tokens: tokens, clasificar: clasificar, lexico: lexico, esqueleto: esqueleto, marcas: marcas, preparar: preparar, analizar: analizar, cifrasCon: cifrasCon, kDeCorchete: kDeCorchete, esMarcador: esMarcador, marcadores: marcadores,
+    return { version: 'E2026.12.21', st: st, proyeccion: proyeccion, proyectaAlgo: proyectaAlgo, tokens: tokens, clasificar: clasificar, lexico: lexico, esqueleto: esqueleto, marcas: marcas, preparar: preparar, analizar: analizar, cifrasCon: cifrasCon, kDeCorchete: kDeCorchete, esMarcador: esMarcador, marcadores: marcadores,
              citas: citas, noEjecutada: noEjecutada, gemela: gemela, igualdad: igualdad, U: { N: N, MIN_ESQ: MIN_ESQ, U_EST: U_EST, MIN_FRASE: MIN_FRASE } };
 
   }());

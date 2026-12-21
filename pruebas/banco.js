@@ -5342,7 +5342,7 @@ ${js}
     });
     await prueba('motor y calidad llevan la versión nueva', async () => {
       const r = await page.evaluate(() => [KIT.piezas.informeCuentas._estr.version, KIT.piezas.calidad.MOTOR]);
-      igual(r, ['E2026.12.10', 'C2026.11.12d']);
+      igual(r, ['E2026.12.21', 'C2026.11.12d']);
     });
     /* 10/12 · CUENTA ANTICIPADA del cierre de diciembre: lo programado no se castiga */
     await prueba('anticipada: sin la marca, el motor lee igual que antes', async () => {
