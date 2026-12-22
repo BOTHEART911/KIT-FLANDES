@@ -175,6 +175,8 @@
       lista.forEach(function (p) {
         if (!p || p.tipo === 'sinLeer' || p.tipo === 'otros') return;
         var x = NV.extraer(p.tipo, p.texto || '');
+        /* 22/12 · las fechas de terminación leídas, con su página, para que la vista las ofrezca */
+        if (p.tipo === 'otrosi' && NV.fechasFin) x.fechas = NV.fechasFin((p.pgs || EST.pgs || []).filter(function (g) { return p.paginas.indexOf(g.n) >= 0; }), x);
         p.x = x;
         var v = NV.validar(x, o.contrato || {});
         /* los soportes (CBP, antecedentes…) no traen N° de contrato: sin ese aviso, que solo confunde */
@@ -245,7 +247,7 @@
           ocupado(z, true); estado('leyendo', 'Leyendo ' + file.name + '…');
           leerArchivo(file, o.ocr).then(function (r) {
             var texto = r.pgs.map(function (x) { return x.texto; }).join('\n'), c = NV.clasificar(texto);
-            EST.sueltos[k] = { tipo: k === 'otros' ? (c.tipo && c.tipo !== 'sinLeer' ? c.tipo : 'otros') : k, archivo: file, bytes: r.bytes, texto: texto,
+            EST.sueltos[k] = { tipo: k === 'otros' ? (c.tipo && c.tipo !== 'sinLeer' ? c.tipo : 'otros') : k, archivo: file, bytes: r.bytes, pgs: r.pgs, texto: texto,
                                paginas: r.pgs.map(function (x) { return x.n; }), numero: c.numero || 0, parece: c.tipo };
             pintarSeparados(); revisar();
             if (k !== 'otros' && c.tipo && c.tipo !== k && c.tipo !== 'sinLeer' && c.tipo !== 'otros') estado('aviso', file.name + ' parece ' + NV.tipo(c.tipo).t.toLowerCase() + ', no ' + (DE_CASILLA[k] || k).toLowerCase() + '. Revísalo.');
@@ -306,6 +308,52 @@
     };
   }
 
+  /** 22/12/2026 (caso WILSON 313) · «Fechas leídas»: botones para escoger la fecha final entre las del documento y la que
+      da el plazo, y el aviso si no cuadran. inp = el campo de fecha ya pintado; se sigue pudiendo escribir a mano.
+      o: { x (lo leído), inicio (del contrato), hoy (fecha final de hoy), poner(f) } → { propuesta, cuadra } */
+  function fechasLeidas(inp, o) {
+    var campo = inp && inp.closest('.campo'), x = (o && o.x) || {};
+    if (!campo) return { propuesta: x.fechaFinal || '', cuadra: true };
+    var vieja = inp.__nvCaja;
+    if (vieja) vieja.remove();
+    inp.__nvCaja = null;
+    var porPlazo = o.inicio ? NV.finPorPlazo(o.inicio, x.plazo) : '';
+    var ops = (x.fechas && x.fechas.length ? x.fechas : (x.fechaFinal ? [{ f: x.fechaFinal, pag: 0, que: 'otrosí' }] : [])).map(function (a) {
+      return { f: a.f, t: a.que + (a.pag ? ', pág. ' + a.pag : '') };
+    });
+    var txtPlazo = x.plazo ? [x.plazo.meses ? x.plazo.meses + (x.plazo.meses === 1 ? ' mes' : ' meses') : '', x.plazo.dias ? x.plazo.dias + (x.plazo.dias === 1 ? ' día' : ' días') : ''].filter(Boolean).join(' y ') : '';
+    var igual = ops.filter(function (a) { return a.f === porPlazo; })[0];
+    if (porPlazo && igual) igual.t += ' · cuadra con ' + txtPlazo;
+    else if (porPlazo) ops.push({ f: porPlazo, t: 'según el plazo de ' + txtPlazo });
+    if (!ops.length) return { propuesta: '', cuadra: true };
+    var cuadra = !porPlazo || !x.fechaFinal || porPlazo === x.fechaFinal;
+    var caja = K.nodo('<div class="nv__fechas" role="group" aria-label="Fechas leídas del documento"><p class="nv__fechas-t">Fechas de terminación leídas: toca la correcta o escríbela a mano.</p><div class="nv__fechas-l"></div></div>');
+    ops.forEach(function (a) {
+      var b = K.nodo('<button type="button" class="nv__fecha" aria-pressed="false"><b></b><small></small></button>');
+      b.querySelector('b').textContent = a.f; b.querySelector('small').textContent = a.t.charAt(0).toUpperCase() + a.t.slice(1);
+      b.addEventListener('click', function () { o.poner(a.f); });
+      a.b = b; caja.lastChild.appendChild(b);
+    });
+    if (!cuadra) {
+      var av = K.nodo('<p class="nv__msj nv__msj--aviso">' + ico('aviso', 15) + ' <span></span></p>');
+      av.querySelector('span').textContent = 'El documento dice ' + x.fechaFinal + ', pero ' + txtPlazo + ' desde el ' + o.inicio + ' terminan el ' + porPlazo + '. Escoge la correcta.';
+      caja.insertBefore(av, caja.firstChild);
+    }
+    var fila = campo.closest('.campo-fila') || campo;
+    fila.parentNode.insertBefore(caja, fila.nextSibling);
+    inp.__nvCaja = caja;
+    function marcar() {
+      var v = K.fecha ? K.fecha(inp.value) : inp.value;
+      ops.forEach(function (a) { a.b.setAttribute('aria-pressed', a.f === v ? 'true' : 'false'); });
+    }
+    if (inp.__nvMarcar) inp.removeEventListener('change', inp.__nvMarcar);
+    inp.__nvMarcar = marcar;
+    inp.addEventListener('change', marcar);
+    marcar();
+    return { propuesta: cuadra ? (x.fechaFinal || '') : '', cuadra: cuadra };
+  }
+
   NV.franja = franja;
+  NV.fechasLeidas = fechasLeidas;
   NV.leerArchivo = leerArchivo;
 })(typeof window !== 'undefined' ? window : this);

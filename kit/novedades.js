@@ -263,6 +263,9 @@
       x.valorAdicion = ma ? valorTras(A.slice(ma.index + ma[0].length), 300) : 0;
       var mr = /REDUCIR\b.{0,200}?(?:SUMA\s+DE|EN)\b/.exec(A);
       x.valorReducido = mr ? valorTras(A.slice(mr.index + mr[0].length), 300) : 0;
+      /* 22/12 (WILSON 313) · «con el fin de reducir y ajustar…» sale antes que el valor: se busca el «reducir … en la suma de» */
+      var mrs = /REDUCIR\b[^$]{0,220}?SUMA\s+DE\b/.exec(A);
+      if (mrs) x.valorReducido = valorTras(A.slice(mrs.index + mrs[0].length), 200) || x.valorReducido;
       var mq = /CLAUSULA\s+QUINTA\W{0,6}(?:[A-Z]\W{0,3})?VALOR\s*:?/.exec(A);
       x.nuevoValor = mq ? valorTras(A.slice(mq.index + mq[0].length), 350) : 0;
       /* plazo y fecha final (del ACUERDAN; el encabezado trae las fechas viejas) */
@@ -290,6 +293,8 @@
         var mtr = /\b([A-Z]+\s*\(\s*\d{1,2}\s*\)|\(\s*\d{1,2}\s*\))\s+PAGOS?\s+(?:IGUALES|MENSUALES)/.exec(S.slice(0, 600));
         if (mtr && cantidad(mtr[1]) === x.pagos) x.pagos = x.pagos + 1;   /* "TRES (03) PAGOS iguales … y un último pago" = 4 */
       }
+      /* 22/12 · «TRES (3) PAGOS iguales de X»: el último también es de X, si cuadra con el valor del contrato */
+      if (!x.ultimoPago && x.pagos && x.valorPago && /PAGOS?\s+IGUALES/.test(S.slice(0, 600)) && x.pagos * x.valorPago === x.nuevoValor) x.ultimoPago = x.valorPago;
       var mcu = /CUATRO\s*\(\s*0?4\s*\)\s*PAGOS|\bPAGOS\b/.exec(S.slice(0, 200));
       void mcu;
       /* CDP / RP de la adición */
@@ -387,6 +392,32 @@
   function base(P) { return { contrato: contratoDe(P), vigencia: vigenciaDe(P), documentos: documentos(P), nombre: nombreDe(P) }; }
   function halladas(x, ks) { var h = {}; ks.forEach(function (k) { if (x[k]) h[k] = true; }); return h; }
 
+  /** 22/12/2026 (caso WILSON 313) · TODAS las fechas de terminación que se leen, con su página: la vista las ofrece
+      para escoger. pgs: [{ n, texto }]. → [{ f:'11/12/2026', pag:3, que:'otrosí' }] (la del otrosí primero) */
+  function fechasFin(pgs, x) {
+    var out = [], ya = {};
+    x = x || {};
+    (pgs || []).forEach(function (pg) {
+      var P = N(pg.texto || ''), re = /(?:TERMINACION|FINALIZACION|FINALIZA(?:RA)?|VENCE(?:RA)?|HASTA\s+EL)\b\W{0,6}([^.]{0,70})/g, m;
+      while ((m = re.exec(P))) {
+        var f = fecha(m[1]);
+        if (!f || ya[f]) continue;
+        ya[f] = 1;
+        out.push({ f: f, pag: pg.n || 0, que: f === x.fechaFinal ? 'otrosí' : (f === x.finAnterior ? 'terminación anterior' : 'en el documento') });
+      }
+    });
+    if (x.fechaFinal && !ya[x.fechaFinal]) out.push({ f: x.fechaFinal, pag: 0, que: 'otrosí' });
+    return out.sort(function (a, b) { return (b.que === 'otrosí') - (a.que === 'otrosí'); });
+  }
+  /** La fecha final que da el plazo («TRES (3) MESES» desde el 12/09/2026 → 11/12/2026: el último día cuenta). */
+  function finPorPlazo(inicio, pl) {
+    var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(inicio || ''));
+    if (!m || !pl || !(pl.meses || pl.dias)) return '';
+    var y = +m[3], mes = +m[2] - 1 + (pl.meses || 0), tope = new Date(y, mes + 1, 0).getDate();
+    var d = new Date(y, mes, Math.min(+m[1], tope) + (pl.dias || 0) - 1);
+    return dos(d.getDate()) + '/' + dos(d.getMonth() + 1) + '/' + d.getFullYear();
+  }
+
   function extraer(tipo, texto) {
     var f = EXTRAE[tipo];
     var x = f ? f(String(texto || '').replace(/\r/g, '')) : base(N(texto));
@@ -435,8 +466,7 @@
       return Promise.all(ps).then(function (tc) {
         try { doc.destroy(); } catch (e) {}
         return tc.map(function (c, i) {
-          var s = '';
-          c.items.forEach(function (it) { s += it.str; s += it.hasEOL ? '\n' : (/\s$/.test(it.str) ? '' : ' '); });
+          var s = cl.unirPedazos ? cl.unirPedazos(c.items) : c.items.map(function (it) { return it.str + (it.hasEOL ? '\n' : (/\s$/.test(it.str) ? '' : ' ')); }).join('');
           s = s.replace(/[ \t\u00a0]+/g, ' ').replace(/ *\n */g, '\n');
           return { n: i + 1, texto: s, sinTexto: s.replace(/\s/g, '').length < 80 };
         });
@@ -475,7 +505,7 @@
   }
 
   var API = { paginas: paginas, clasificar: clasificar, agrupar: agrupar, extraer: extraer, validar: validar, partir: partir,
-    sumar: sumar, TIPOS: TIPOS, tipo: function (k) { return POR_K[k] || POR_K.otros; },
+    sumar: sumar, fechasFin: fechasFin, finPorPlazo: finPorPlazo, TIPOS: TIPOS, tipo: function (k) { return POR_K[k] || POR_K.otros; },
     _: { pesos: pesos, fecha: fecha, plazo: plazo, documentos: documentos, N: N } };
   if (raiz.KIT) raiz.KIT.novedades = API;
   raiz.KIT_NOVEDADES = API;

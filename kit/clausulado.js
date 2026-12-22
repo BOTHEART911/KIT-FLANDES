@@ -46,6 +46,26 @@
     return cargando;
   }
 
+  /** 22/12/2026 (caso WILSON 313) · los pedazos de una página → texto. Word parte palabras y números en
+      pedazos pegados («1»+«1 de diciembre», «0»+«2»): si el siguiente arranca donde termina el anterior
+      (hueco menor al 12 % de la letra, mismo renglón) van juntos; antes salía «1 1 DE DICIEMBRE» → día 1. */
+  function unirPedazos(items) {
+    var s = '', prev = null;
+    (items || []).forEach(function (it) {
+      if (prev && !prev.hasEOL && it.str && !/\s$/.test(prev.str) && !pegados(prev, it)) s += ' ';
+      s += it.str;
+      if (it.hasEOL) s += '\n';
+      if (it.str || it.hasEOL) prev = it;
+    });
+    return s;
+  }
+  function pegados(a, b) {
+    var A = a.transform, B = b.transform;
+    if (!A || !B || !a.str || !(a.width > 0) || Math.abs(A[1]) > 0.01 || Math.abs(B[1]) > 0.01) return false;   /* sin medidas o girado: como antes */
+    var letra = Math.min(Math.abs(A[0]) || 0, Math.abs(B[0]) || 0), hueco = B[4] - (A[4] + a.width);
+    return letra > 0 && Math.abs(A[5] - B[5]) < letra * 0.2 && hueco < letra * 0.12 && hueco > -letra * 0.3;
+  }
+
   /** Bytes (ArrayBuffer/Uint8Array) o File → texto por renglones. */
   function leer(fuente) {
     var bytesP = (fuente && typeof fuente.arrayBuffer === 'function') ? fuente.arrayBuffer() : Promise.resolve(fuente);
@@ -57,9 +77,7 @@
       for (var p = 1; p <= n; p++) paginas.push(doc.getPage(p).then(function (pg) { return pg.getTextContent(); }));
       return Promise.all(paginas).then(function (tc) {
         var texto = tc.map(function (c) {
-          var s = '';
-          c.items.forEach(function (it) { s += it.str; s += it.hasEOL ? '\n' : (/\s$/.test(it.str) ? '' : ' '); });
-          return s;
+          return unirPedazos(c.items);
         }).join('\n');
         texto = texto.replace(/[ \t ]+/g, ' ').replace(/ *\n */g, '\n');
         try { doc.destroy(); } catch (e) {}
@@ -270,7 +288,7 @@
     return mejor;
   }
 
-  var API = { leer: leer, extraer: extraer, opcion: opcion, secretaria: secretaria, pdfjs: pdfjs };
+  var API = { leer: leer, extraer: extraer, opcion: opcion, secretaria: secretaria, pdfjs: pdfjs, unirPedazos: unirPedazos };
   if (raiz.KIT) raiz.KIT.clausulado = API;
   raiz.KIT_CLAUSULADO = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
