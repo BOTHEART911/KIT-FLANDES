@@ -1561,6 +1561,7 @@
       { titulo: 'Pensión 2', campo: 'pension2', tipo: 'pesos' },
       { titulo: 'Riesgos 2', campo: 'riesgos2', tipo: 'pesos' },
       { titulo: 'N° factura electrónica', campo: 'factura' },
+      { titulo: 'Fecha factura electrónica', campo: 'facturaFecha', tipo: 'fecha' },
       { titulo: 'Fecha revisión', campo: 'revisada', tipo: 'fecha' },
       { titulo: 'Decidió en Supervisión', campo: 'decidio' },
       { titulo: 'Observaciones', campo: 'observaciones' },
