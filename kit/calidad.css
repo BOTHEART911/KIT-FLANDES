@@ -59,7 +59,7 @@
 .cal-t__sub { margin: 2px 0 0; font-size: .8rem; color: var(--k-apagado); }
 .cal-t__puesto {
   flex: none; font-weight: 800; font-size: .9rem; padding: 4px 9px;
-  border-radius: var(--k-r-pill, 999px); background: var(--k-marca-clara, var(--k-linea)); color: var(--k-marca);
+  border-radius: var(--k-r-pill, 999px); background: #0a6644; color: #fff;   /* 23/12 · antes verde oscuro sobre verde: no se leía */
 }
 .cal-t__pct { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
 .cal-t__pct b { font-size: 2.1rem; line-height: 1; font-weight: 800; }
