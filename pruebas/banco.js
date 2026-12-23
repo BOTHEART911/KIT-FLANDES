@@ -4372,6 +4372,28 @@ ${js}
       cierto(/Promedio del equipo: 77 %/.test(r.eq), r.eq);
       igual(r.pedidos.filter(x => /^calidad/.test(x)), ['calidadSupervisores']);   /* «config» es la marca del PDF: una vez al día por equipo */
     });
+    await prueba('23/12 · puntaje exacto: un decimal con coma en la tarjeta, el equipo y el informe; el nivel sale del exacto', async () => {
+      const r = await page.evaluate(async (R) => {
+        localStorage.clear();
+        const base = R.supervisores[1];
+        const L = [
+          Object.assign({}, base, { nombre: 'LUZ HAYDEE ORTEGA MAYORGA', calidad: 90, exacto: 90.485, puesto: 1 }),
+          Object.assign({}, base, { nombre: 'VALENTINA PAEZ GUZMAN', calidad: 90, exacto: 89.686, puesto: 2 }),
+          Object.assign({}, base, { nombre: 'WILLIAM ALEJANDRO SAENZ AGUILAR', calidad: 78, exacto: 77.99, puesto: 3 }),
+          Object.assign({}, base, { nombre: 'PRUEBA NIVEL', calidad: 80, exacto: 79.7, puesto: 4 })];
+        KIT.pedir = (a) => Promise.resolve(a === 'calidadSupervisores' ? { supervisores: L } : null);
+        const c = document.getElementById('cal-c'); c.innerHTML = '';
+        KIT.piezas.calidad.vistaRanking(c, { accionLista: 'calidadSupervisores', accionUno: 'calidadSupervisor' });
+        await new Promise(ok => setTimeout(ok, 50));
+        const h = KIT.piezas.calidad.lectura({ supervisor: L[1] }, 84.5).hallazgos[0];
+        return { pct: [...c.querySelectorAll('.cal-t__pct b')].map(x => x.textContent), niv: [...c.querySelectorAll('.cal-t__nivel')].map(x => x.textContent),
+                 eq: c.querySelector('.cal-barra__eq b').textContent, h };
+      }, RANK);
+      igual(r.pct, ['90,5 %', '89,7 %', '78,0 %', '79,7 %']);
+      igual(r.niv, ['Sólida', 'Sólida', 'En camino', 'En camino']);
+      igual(r.eq, '84,5 %');
+      cierto(/: 89,7 % \(sólida\)/.test(r.h) && /supervisión es 84,5 %/.test(r.h), r.h);
+    });
     await prueba('la vista se pinta al instante con lo recordado y renueva por detrás', async () => {
       const r = await page.evaluate(async (R) => {
         KIT.piezas.personas = KIT.piezas.personas || null;

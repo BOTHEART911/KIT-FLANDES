@@ -147,6 +147,17 @@
     if (p >= 60) return { k: 'media', t: 'En camino' };
     return { k: 'baja', t: 'Por fortalecer' };
   }
+  /**
+   * 23/12 · el puntaje EXACTO del supervisor: el CORE lo manda en s.exacto y con el
+   * se ordena; si aun no llega (CORE sin desplegar o recuerdo viejo), el entero.
+   */
+  function puntaje(s) {
+    var v = s && s.exacto !== undefined && s.exacto !== null ? s.exacto : (s ? s.calidad : null);
+    return v === undefined ? null : v;
+  }
+  /** 89.686 -> «89,7»; el entero que llega sin decimales se dice tal cual. */
+  function cifra(v) { return Number(v) % 1 === 0 ? String(v) : Number(v).toFixed(1).replace('.', ','); }
+  function dicho(s) { return s && s.exacto !== undefined && s.exacto !== null ? Number(s.exacto).toFixed(1).replace('.', ',') : cifra(puntaje(s)); }
   function aprox(origen) { return String(origen || '').toUpperCase() === 'APROX'; }
 
   /** La pastilla de la tarjeta de Revisar cuentas. cal = {cal, origen} */
@@ -200,7 +211,7 @@
 
   function tarjeta(s, op) {
     op = op || {};
-    var n = nivel(s.suficiente ? s.calidad : null);
+    var n = nivel(s.suficiente ? puntaje(s) : null);
     var t = K.nodo('<article class="kit-tarjeta cal-t cal-t--' + (s.suficiente ? n.k : 'nada') + '"></article>');
     var cab = K.nodo('<div class="cal-t__cab"></div>');
     if (K.piezas.personas) cab.appendChild(K.piezas.personas.avatar(s.nombre, { tam: 48 }));
@@ -212,7 +223,7 @@
       var tend = s.tendencia === null || s.tendencia === undefined ? '' :
         '<span class="cal-t__tend cal-t__tend--' + (s.tendencia > 0 ? 'sube' : (s.tendencia < 0 ? 'baja' : 'igual')) + '" title="Últimos 30 días frente a lo anterior">' +
         (s.tendencia > 0 ? '▲ +' : (s.tendencia < 0 ? '▼ ' : '● ')) + s.tendencia + ' pts</span>';
-      t.appendChild(K.nodo('<div class="cal-t__pct"><b>' + s.calidad + ' %</b><span class="cal-t__nivel">' + K.esc(n.t) + '</span>' + tend + '</div>'));
+      t.appendChild(K.nodo('<div class="cal-t__pct"><b>' + dicho(s) + ' %</b><span class="cal-t__nivel">' + K.esc(n.t) + '</span>' + tend + '</div>'));
       t.appendChild(K.nodo('<dl class="cal-t__datos">' +
         '<div><dt>Calidad con que pasan</dt><dd>' + (s.promedio === null ? '—' : s.promedio + ' %') + '</dd></div>' +
         '<div><dt>Devueltas luego por Contratación</dt><dd>' + (s.omision === null ? '—' : s.omision + ' %') + ' <small>(' + s.devCont + ' de ' + s.decididas + ')</small></dd></div>' +
@@ -239,12 +250,20 @@
   function hora(f) { var m = /(\d{1,2}):(\d{2})/.exec(String(f || '')); return m ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; }
   function prom(L) { L = L.filter(function (v) { return v !== null && v !== undefined; }); return L.length ? Math.round(L.reduce(function (a, b) { return a + b; }, 0) / L.length) : null; }
 
+  /** El promedio del equipo con los puntajes exactos (un decimal); con enteros, como antes. */
+  function promExacto(L) {
+    if (!L.length) return null;
+    var con = L.every(function (s) { return s.exacto !== undefined && s.exacto !== null; });
+    if (!con) return prom(L.map(function (s) { return s.calidad; }));
+    return Math.round(L.reduce(function (a, s) { return a + Number(s.exacto); }, 0) * 10 / L.length) / 10;
+  }
+
   /** Lo que se dice del supervisor: hallazgos, conclusión y compromisos. */
   function lectura(D, equipo) {
-    var s = D.supervisor || {}, h = [], comp = [];
+    var s = D.supervisor || {}, pt = puntaje(s), h = [], comp = [];
     var orden = (s.bomb || []).map(function (v, i) { return { i: i, v: v }; }).filter(function (x) { return x.v !== null && x.v !== undefined; })
       .sort(function (a, b) { return a.v - b.v; });
-    if (s.calidad !== null && s.calidad !== undefined) h.push('Calidad del primer filtro: ' + s.calidad + ' % (' + nivel(s.calidad).t.toLowerCase() + '), con ' + s.pasos + ' cuentas aprobadas' + (equipo !== null && equipo !== undefined ? '; el promedio del equipo de supervisión es ' + equipo + ' %.' : '.'));
+    if (pt !== null) h.push('Calidad del primer filtro: ' + dicho(s) + ' % (' + nivel(pt).t.toLowerCase() + '), con ' + s.pasos + ' cuentas aprobadas' + (equipo !== null && equipo !== undefined ? '; el promedio del equipo de supervisión es ' + cifra(equipo) + ' %.' : '.'));
     if (orden.length) {
       var fuerte = orden[orden.length - 1], debil = orden[0];
       h.push('Lo que mejor llega: «' + BOMB_LARGO[fuerte.i].toLowerCase() + '» (' + fuerte.v + ' % en verde).');
@@ -258,9 +277,9 @@
     orden.filter(function (x) { return x.v < 80; }).slice(0, 3).forEach(function (x) { comp.push(COMPROMISO[x.i]); });
     if (s.omision !== null && s.omision >= 15) comp.push('Antes de aprobar, tocar los bombillos en rojo y usar «Pasar a la observación para el contratista»: así la corrección llega desde Supervisión y no desde Contratación.');
     comp.push('Revisar este informe con el equipo de Contratación en un mes y comparar el avance.');
-    var c = s.calidad === null || s.calidad === undefined ? 'Aún no hay cuentas medidas para concluir.'
-      : (s.calidad >= 80 ? 'El primer filtro funciona bien: las cuentas llegan completas a Contratación. El reto es sostenerlo y compartir la práctica con el equipo.'
-      : (s.calidad >= 60 ? 'El primer filtro va en camino: la mayoría de las cuentas llegan bien, pero hay aspectos de la redacción que se dejan pasar y luego los devuelve Contratación. Con los compromisos de abajo el avance es rápido.'
+    var c = pt === null ? 'Aún no hay cuentas medidas para concluir.'
+      : (pt >= 80 ? 'El primer filtro funciona bien: las cuentas llegan completas a Contratación. El reto es sostenerlo y compartir la práctica con el equipo.'
+      : (pt >= 60 ? 'El primer filtro va en camino: la mayoría de las cuentas llegan bien, pero hay aspectos de la redacción que se dejan pasar y luego los devuelve Contratación. Con los compromisos de abajo el avance es rápido.'
       : 'El primer filtro está por fortalecer: varias cuentas llegan a Contratación con faltantes que se pueden ver en la revisión del supervisor. Los compromisos de abajo apuntan a lo que más se repite.'));
     return { hallazgos: h, conclusion: c, compromisos: comp };
   }
@@ -313,7 +332,7 @@
       tonos: { ok: 'Aprobadas también por Contratación', malo: 'Devueltas luego por Contratación', aviso: 'En revisión de Contratación', info: 'Devueltas por el supervisor' },
       registros: regs,
       kpis: [
-        { etiqueta: 'Calidad del primer filtro', valor: s.calidad === null || s.calidad === undefined ? '—' : s.calidad + ' %', nota: nivel(s.calidad).t + (op.equipo !== null && op.equipo !== undefined ? ' · equipo ' + op.equipo + ' %' : ''), tono: tono(s.calidad) },
+        { etiqueta: 'Calidad del primer filtro', valor: puntaje(s) === null ? '—' : dicho(s) + ' %', nota: nivel(puntaje(s)).t + (op.equipo !== null && op.equipo !== undefined ? ' · equipo ' + cifra(op.equipo) + ' %' : ''), tono: tono(puntaje(s)) },
         { etiqueta: 'Calidad con que pasan', valor: s.promedio === null || s.promedio === undefined ? '—' : s.promedio + ' %', nota: 'variación, redacción y soporte', tono: tono(s.promedio) },
         { etiqueta: 'Devueltas luego por Contratación', valor: s.omision === null || s.omision === undefined ? '—' : s.omision + ' %', nota: s.devCont + ' de ' + s.decididas + ' decididas', tono: s.omision >= 20 ? 'malo' : (s.omision >= 10 ? 'aviso' : 'ok') },
         { etiqueta: 'Cuentas aprobadas', valor: String(s.pasos || 0), nota: (s.contratos || 0) + ' contratos', tono: 'info' },
@@ -382,8 +401,8 @@
       rej.innerHTML = '';
       var L = (d && d.supervisores) || [];
       var suf = L.filter(function (s) { return s.suficiente; });
-      EQUIPO = prom(suf.map(function (s) { return s.calidad; }));
-      barra.querySelector('.cal-barra__eq').innerHTML = suf.length ? 'Promedio del equipo: <b>' + EQUIPO + ' %</b> · ' + suf.length + ' en el ranking' + (L.length > suf.length ? ' · ' + (L.length - suf.length) + ' aún sin datos suficientes' : '') : 'Aún no hay supervisores con ' + MINIMO + ' cuentas medidas.';
+      EQUIPO = promExacto(suf);
+      barra.querySelector('.cal-barra__eq').innerHTML = suf.length ? 'Promedio del equipo: <b>' + cifra(EQUIPO) + ' %</b> · ' + suf.length + ' en el ranking' + (L.length > suf.length ? ' · ' + (L.length - suf.length) + ' aún sin datos suficientes' : '') : 'Aún no hay supervisores con ' + MINIMO + ' cuentas medidas.';
       if (!L.length) { rej.appendChild(K.nodo('<p class="cal-vacio">Todavía no hay cuentas aprobadas por supervisión para medir.</p>')); return; }
       L.forEach(function (s) { rej.appendChild(tarjeta(s, { alInforme: alInforme })); });
       try { console.info('[calidad] ranking pintado en', Date.now() - t0, 'ms'); } catch (e) {}
