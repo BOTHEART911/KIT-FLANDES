@@ -112,6 +112,8 @@
     o = o || {};
     var principal = o.principal || 'otrosi';
     var extras = o.extras || [];
+    /* 23/12 (Oss, caso LAURA GRACIA 383) · o.basta: tipos que también cumplen lo obligatorio si el principal aún no está */
+    var basta = o.basta || [];
     var EST = { modo: 'unificado', archivo: null, bytes: null, piezas: [], sueltos: {}, leyendo: false };
     var f = K.nodo('<section class="kit-tarjeta nv" aria-label="' + esc(o.titulo || 'Documentos') + '">' +
       '<div class="nv__cab"><h3 class="nv__t"></h3>' +
@@ -189,6 +191,7 @@
       pintarLista();
       var r = { principal: porTipo[principal] || null, porTipo: porTipo, frena: frena, avisos: avisos };
       if (frena.length) estado('malo', frena[0] + (frena.length > 1 ? ' (y ' + (frena.length - 1) + ' más)' : '') + ' No se usó para llenar el formulario.');
+      else if (!r.principal && basta.some(function (k) { return porTipo[k]; })) estado('ok', 'Leí ' + (DE_CASILLA[basta[0]] || 'el documento').toLowerCase() + '. Con este documento puedes registrar; ' + (DE_CASILLA[principal] || 'el otro').toLowerCase() + ' es opcional.');
       else if (!r.principal && lista.length) estado('aviso', 'No encontré ' + (DE_CASILLA[principal] || 'el documento principal').toLowerCase() + ' en lo que subiste. Revisa las piezas.');
       else if (r.principal) estado('ok', 'Leí ' + lista.length + (lista.length === 1 ? ' documento' : ' documentos') + '. Revisa los datos en el formulario.');
       if (o.alLeer) o.alLeer(r);
@@ -241,7 +244,7 @@
       ayuda.textContent = 'Sube cada documento en su casilla. La app revisa que cada PDF sea lo que dice y que sea de este contrato.';
       [principal].concat(extras).concat(['otros']).forEach(function (k) {
         var p = EST.sueltos[k];
-        var t = k === 'otros' ? 'Otros soportes (opcional)' : (DE_CASILLA[k] || NV.tipo(k).t) + (k === principal && o.obligatorio ? ' *' : ' (opcional)');
+        var t = k === 'otros' ? 'Otros soportes (opcional)' : (DE_CASILLA[k] || NV.tipo(k).t) + (o.obligatorio && basta.length && (k === principal || basta.indexOf(k) >= 0) ? ' (basta con uno de los dos)' : (k === principal && o.obligatorio ? ' *' : ' (opcional)'));
         var caja2 = K.nodo('<div class="nv__casilla"></div>');
         caja2.appendChild(zona(p ? p.archivo.name : t, p ? 'Toca para cambiarlo' : '', function (file, z) {
           ocupado(z, true); estado('leyendo', 'Leyendo ' + file.name + '…');
@@ -250,7 +253,8 @@
             EST.sueltos[k] = { tipo: k === 'otros' ? (c.tipo && c.tipo !== 'sinLeer' ? c.tipo : 'otros') : k, archivo: file, bytes: r.bytes, pgs: r.pgs, texto: texto,
                                paginas: r.pgs.map(function (x) { return x.n; }), numero: c.numero || 0, parece: c.tipo };
             pintarSeparados(); revisar();
-            if (k !== 'otros' && c.tipo && c.tipo !== k && c.tipo !== 'sinLeer' && c.tipo !== 'otros') estado('aviso', file.name + ' parece ' + NV.tipo(c.tipo).t.toLowerCase() + ', no ' + (DE_CASILLA[k] || k).toLowerCase() + '. Revísalo.');
+            if (k !== 'otros' && c.tipo && c.tipo !== k && !r.pgs.some(function (g) { return NV.clasificar(g.texto).tipo === k; }) &&   /* 23/12 · el otrosí viene detrás de la justificación (383) */
+                 c.tipo !== 'sinLeer' && c.tipo !== 'otros') estado('aviso', file.name + ' parece ' + NV.tipo(c.tipo).t.toLowerCase() + ', no ' + (DE_CASILLA[k] || k).toLowerCase() + '. Revísalo.');
           }, function (e) { estado('malo', (e && e.message) || 'No se pudo leer el PDF.'); }).then(function () { ocupado(z, false); });
         }));
         if (p) {
@@ -272,9 +276,16 @@
     [].forEach.call(f.querySelectorAll('.nv__modo [role=radio]'), function (b) { b.addEventListener('click', function () { modo(b.getAttribute('data-m')); }); });
     modo('unificado');
 
+    /** ¿Está el documento k? (subido aquí o el que trajo la solicitud) */
+    function F_tiene(k) {
+      var lista = EST.modo === 'unificado' ? EST.piezas : Object.keys(EST.sueltos).map(function (q) { return EST.sueltos[q]; });
+      return lista.some(function (p) { return p && p.tipo === k; }) || (o.ya || []).some(function (x) { return x.tipo === k && x.vale; });
+    }
+
     return {
       nodo: f,
       estado: estado,
+      tiene: F_tiene,
       /** Lo que se manda al CORE. tramo lo pone la vista. */
       /** parte: '' todas · 'clave' la principal y sus extras (viajan con la novedad) · 'soportes' el resto
           (antecedentes, justificación…: suben después, de a una, sin frenar el guardado). */
@@ -301,6 +312,8 @@
         var lista = EST.modo === 'unificado' ? EST.piezas : Object.keys(EST.sueltos).map(function (k) { return EST.sueltos[k]; });
         if (lista.some(function (p) { return p.frena && p.frena.length; })) return 'Uno de los documentos es de otro contrato o de otra persona: quítalo.';
         var hay = lista.some(function (p) { return p.tipo === principal; }) || (o.ya || []).some(function (x) { return x.tipo === principal && x.vale; });   /* 17/12 · solo cuenta lo que trajo la solicitud, no un otrosí viejo */
+        if (!hay && basta.length) hay = basta.some(function (k) { return F_tiene(k); });
+        if (o.obligatorio && !hay && basta.length) return 'Falta ' + [principal].concat(basta).map(function (k) { return (DE_CASILLA[k] || 'el documento').toLowerCase(); }).join(' o ') + ' (PDF): con uno de los dos basta.';
         if (o.obligatorio && !hay) return 'Falta ' + (DE_CASILLA[principal] || 'el documento').toLowerCase() + ' (PDF): es obligatorio.';
         return '';
       },

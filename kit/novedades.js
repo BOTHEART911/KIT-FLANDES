@@ -145,7 +145,7 @@
     { k: 'parafiscales', t: 'Certificado de parafiscales', re: /CERTIFIC[A-Z]*.{0,120}PARAFISCALES|PARAFISCALES.{0,120}CERTIFIC/, soporte: true },
     { k: 'declaracion', t: 'Declaración juramentada', re: /DECLARACION\s+JURAMENTADA/, soporte: true },
     { k: 'poliza', t: 'Póliza / garantía', re: /POLIZA\s+DE\s+(?:SEGURO|CUMPLIMIENTO)|GARANTIA\s+UNICA\s+DE\s+CUMPLIMIENTO/, soporte: true },
-    { k: 'actaInicio', t: 'Acta de inicio', re: /^.{0,60}ACTA\s+DE\s+INICIO\b(?!\s+(?:ENTRE|Y\s+EN))/, soporte: true },
+    { k: 'actaInicio', t: 'Acta de inicio', re: /^.{0,60}ACTA\s+DE\s+INICIO\b(?!\s+(?:ENTRE|Y\s+EN))(?!\s*[,;.]\s*\d{1,2}\s*\.)/   /* 23/12 · «4. Acta de Inicio, 5. Afiliación…» es la lista de requisitos del pago, no un acta (383, pág. 6) */, soporte: true },
     { k: 'oficio', t: 'Oficio / carta', re: /^.{0,80}\b(?:FLANDES|GIRARDOT|IBAGUE)\s*,?\s*(?:TOLIMA\s*,?\s*)?\d{1,2}\s+DE\s+[A-Z]+\s+(?:DE|DEL)\s+20\d\d|^.{0,120}\b(?:SENOR|SENORA|DOCTORA?|RESPETAD[OA])\b.{0,200}\b(?:ASUNTO|REF)\b/, soporte: true },
     { k: 'terminacion', t: 'Acta de terminación anticipada', re: /^.{0,150}ACTA\s+DE\s+TERMINACION|DAR\s+POR\s+TERMINAD[OA]|^.{0,300}TERMINACION\s+ANTICIPADA\s+(?:POR|DE)\s+MUTUO\s+ACUERDO/, llena: 'terminacion' },
     { k: 'suspension', t: 'Acta de suspensión', re: /^.{0,150}(?:ACTA\s+DE\s+SUSPENSION|SUSPENSION\s+(?:TEMPORAL\s+)?DEL\s+CONTRATO)|SUSPENDER\s+(?:TEMPORALMENTE\s+)?(?:LA\s+EJECUCION\s+DEL\s+|EL\s+)CONTRATO/, llena: 'suspension' },
