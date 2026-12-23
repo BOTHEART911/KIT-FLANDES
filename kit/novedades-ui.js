@@ -241,10 +241,10 @@
     /* -------- modo separados -------- */
     function pintarSeparados() {
       cuerpo.innerHTML = '';
-      ayuda.textContent = 'Sube cada documento en su casilla. La app revisa que cada PDF sea lo que dice y que sea de este contrato.';
+      ayuda.textContent = o.ayudaSep || 'Sube cada documento en su casilla. La app revisa que cada PDF sea lo que dice y que sea de este contrato.';
       [principal].concat(extras).concat(['otros']).forEach(function (k) {
         var p = EST.sueltos[k];
-        var t = k === 'otros' ? 'Otros soportes (opcional)' : (DE_CASILLA[k] || NV.tipo(k).t) + (o.obligatorio && basta.length && (k === principal || basta.indexOf(k) >= 0) ? ' (basta con uno de los dos)' : (k === principal && o.obligatorio ? ' *' : ' (opcional)'));
+        var t = k === 'otros' ? 'Otros soportes (opcional)' : (DE_CASILLA[k] || NV.tipo(k).t) + (o.obligatorio && basta.length && (k === principal || basta.indexOf(k) >= 0) ? (k === principal ? ' (recomendado)' : '') : (k === principal && o.obligatorio ? ' *' : ' (opcional)'));
         var caja2 = K.nodo('<div class="nv__casilla"></div>');
         caja2.appendChild(zona(p ? p.archivo.name : t, p ? 'Toca para cambiarlo' : '', function (file, z) {
           ocupado(z, true); estado('leyendo', 'Leyendo ' + file.name + '…');
@@ -274,7 +274,7 @@
       revisar();
     }
     [].forEach.call(f.querySelectorAll('.nv__modo [role=radio]'), function (b) { b.addEventListener('click', function () { modo(b.getAttribute('data-m')); }); });
-    modo('unificado');
+    modo(o.modo === 'separados' ? 'separados' : 'unificado');   /* 23/12 (Oss, 383) · la vista decide con cuál abre */
 
     /** ¿Está el documento k? (subido aquí o el que trajo la solicitud) */
     function F_tiene(k) {
